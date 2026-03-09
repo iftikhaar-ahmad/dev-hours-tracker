@@ -1,0 +1,192 @@
+<div class="space-y-4">
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div>
+      <h2 class="page-title">Monthly Reports</h2>
+      <p class="page-subtitle">Generate and browse monthly draft reports by month and developer.</p>
+    </div>
+
+    <div class="card p-3 md:min-w-[360px]">
+      <% generate_grid_class = @show_generate_user_selector ? "grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]" : "grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]" %>
+      <%= form_with url: monthly_reports_path, method: :post, class: generate_grid_class do %>
+        <% if @show_generate_user_selector %>
+          <%= select_tag :user_id,
+            options_for_select(@users_for_generation.map { |user| [user.name, user.id] }, params[:user_id].presence || current_user.id),
+            class: "form-select" %>
+        <% end %>
+        <%= select_tag :month,
+          options_for_select((1..12).map { |month| [Date::MONTHNAMES[month], month] }, params[:month].presence || Date.current.month),
+          class: "form-select" %>
+        <%= select_tag :year,
+          options_for_select(@report_year_options, params[:year].presence || Date.current.year),
+          class: "form-select" %>
+        <button type="submit" class="btn btn-primary gap-2">
+          <%= ui_icon(:report) %>
+          <span>Generate</span>
+        </button>
+      <% end %>
+      <p class="mt-2 text-xs text-slate-500">
+        Reports are generated for the selected user and month.
+      </p>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <%= form_with url: monthly_reports_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6", data: { controller: "filter-form", turbo_frame: "reports_results", action: "input->filter-form#queueSubmit change->filter-form#submitNow" } do %>
+      <div class="xl:col-span-2">
+        <label for="q" class="form-label text-xs">Search Developer</label>
+        <%= text_field_tag :q, params[:q], class: "form-input", placeholder: "Search by developer name..." %>
+      </div>
+
+      <div>
+        <label for="month" class="form-label text-xs">Month</label>
+        <%= select_tag :month,
+          options_for_select([["All months", ""]] + (1..12).map { |month| [Date::MONTHNAMES[month], month] }, params[:month]),
+          class: "form-select" %>
+      </div>
+
+      <div>
+        <label for="year" class="form-label text-xs">Year</label>
+        <%= select_tag :year,
+          options_for_select([["All years", ""]] + @report_year_options.map { |year| [year, year] }, params[:year]),
+          class: "form-select" %>
+      </div>
+
+      <% if @show_user_filter %>
+        <div>
+          <label for="user_id" class="form-label text-xs">Developer</label>
+          <%= select_tag :user_id,
+            options_for_select([["All developers", ""]] + @users_for_filter.map { |user| [user.name, user.id] }, params[:user_id]),
+            class: "form-select" %>
+        </div>
+      <% end %>
+
+      <div>
+        <label for="sort_by" class="form-label text-xs">Sort By</label>
+        <%= select_tag :sort_by,
+          options_for_select([["Period (latest)", ""], ["Developer", "developer"], ["Total hours", "hours"], ["Last updated", "updated"]], params[:sort_by]),
+          class: "form-select" %>
+      </div>
+
+      <div>
+        <label for="sort_dir" class="form-label text-xs">Direction</label>
+        <%= select_tag :sort_dir,
+          options_for_select([["Descending", "desc"], ["Ascending", "asc"]], params[:sort_dir].presence || "desc"),
+          class: "form-select" %>
+      </div>
+
+      <% if @show_scope_toggle %>
+        <div>
+          <label for="view_scope" class="form-label text-xs">View Scope</label>
+          <%= select_tag :view_scope,
+            options_for_select([["All accessible", ""], ["My reports", "mine"], ["Team reports", "team"]], params[:view_scope]),
+            class: "form-select" %>
+        </div>
+      <% end %>
+
+      <div class="flex items-end gap-2 md:col-span-2 xl:col-span-6">
+        <button type="button" class="btn btn-filter-reset gap-2" data-action="filter-form#clear">
+          <%= ui_icon(:x_mark) %>
+          <span>Reset Filters</span>
+        </button>
+        <p class="ml-auto text-xs text-slate-500">
+          <%= pluralize(@reports_count, "report") %> shown
+          <% if @filters_applied %>
+            (filtered)
+          <% end %>
+        </p>
+      </div>
+    <% end %>
+  </div>
+
+  <%= turbo_frame_tag "reports_results" do %>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-2">
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Reports</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @reports_count %></p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Hours</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @total_hours_sum %>h</p>
+      </div>
+    </div>
+
+    <% if @monthly_reports.any? %>
+      <div class="mt-4 space-y-3">
+        <div class="report-table-wrap">
+          <table class="table-shell reports-table min-w-[980px]">
+            <thead>
+              <tr>
+                <th>Developer</th>
+                <th>Period</th>
+                <th>Total Hours</th>
+                <th>Last Updated</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @monthly_reports.each do |report| %>
+                <tr class="focus-within:bg-slate-50 hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open monthly report for <%= report.user.name %>" data-controller="row-link" data-row-link-url-value="<%= monthly_report_path(report) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                  <td class="align-top" style="cursor: pointer;">
+                    <p class="font-medium text-slate-900"><%= report.user.name %></p>
+                  </td>
+                  <td class="align-top whitespace-nowrap" style="cursor: pointer;"><%= Date::MONTHNAMES[report.month] %> <%= report.year %></td>
+                  <td class="align-top whitespace-nowrap" style="cursor: pointer;"><%= report.total_hours %>h</td>
+                  <td class="align-top whitespace-nowrap text-slate-600" style="cursor: pointer;"><%= time_ago_in_words(report.updated_at) %> ago</td>
+                  <td class="align-top whitespace-nowrap">
+                    <div class="flex gap-3">
+                      <%= icon_link monthly_report_path(report), icon: :eye, title: "View monthly report", data: { turbo_frame: "_top" } %>
+                      <% if policy(report).destroy? %>
+                        <%= button_to monthly_report_path(report),
+                          method: :delete,
+                          class: "icon-btn-danger",
+                          title: "Delete monthly report",
+                          aria: { label: "Delete monthly report" },
+                          form: { class: "inline-block", data: { turbo_confirm: "Delete this monthly draft report? This action cannot be undone.", turbo_frame: "_top" } } do %>
+                          <%= ui_icon(:trash) %>
+                        <% end %>
+                      <% end %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <% if @reports_total_pages > 1 %>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-slate-500">Page <%= @reports_page %> of <%= @reports_total_pages %></p>
+            <div class="flex items-center gap-1">
+              <% prev_params = request.query_parameters.merge(page: @reports_page - 1) %>
+              <% next_params = request.query_parameters.merge(page: @reports_page + 1) %>
+              <% if @reports_page > 1 %>
+                <%= link_to "Prev", monthly_reports_path(prev_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+              <% else %>
+                <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Prev</span>
+              <% end %>
+
+              <% [@reports_page - 1, @reports_page, @reports_page + 1].each do |page_number| %>
+                <% next if page_number < 1 || page_number > @reports_total_pages %>
+                <% page_params = request.query_parameters.merge(page: page_number) %>
+                <% active = page_number == @reports_page %>
+                <%= link_to page_number, monthly_reports_path(page_params), class: "btn #{active ? 'btn-primary' : 'btn-secondary'} px-3 py-1 text-xs" %>
+              <% end %>
+
+              <% if @reports_page < @reports_total_pages %>
+                <%= link_to "Next", monthly_reports_path(next_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+              <% else %>
+                <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Next</span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="empty-state">
+        <p class="empty-title"><%= @filters_applied ? "No reports found for selected filters" : "No monthly reports yet" %></p>
+        <p class="empty-copy">
+          <%= @filters_applied ? "Try resetting filters or selecting a different month/year scope." : "Generate a report for any month to review draft totals." %>
+        </p>
+      </div>
+    <% end %>
+  <% end %>
+</div>

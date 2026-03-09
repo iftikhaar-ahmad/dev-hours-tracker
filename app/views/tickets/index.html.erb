@@ -1,0 +1,192 @@
+<div class="space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="page-title">Tickets</h2>
+    <% if current_user.manager? %>
+      <%= button_with_icon "New Ticket", new_ticket_path, icon: :plus %>
+    <% end %>
+  </div>
+
+  <div class="card p-4">
+    <%= form_with url: tickets_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6", data: { controller: "filter-form", turbo_frame: "tickets_results", action: "input->filter-form#queueSubmit change->filter-form#submitNow" } do %>
+      <div class="xl:col-span-2">
+        <label for="q" class="form-label text-xs">Search</label>
+        <%= text_field_tag :q, params[:q], class: "form-input", placeholder: "Ticket, title, description, project..." %>
+      </div>
+      <div>
+        <label for="project_id" class="form-label text-xs">Project</label>
+        <%= select_tag :project_id,
+                       options_for_select([["All projects", ""]] + @projects_for_filter.map { |project| [project.name, project.id] }, params[:project_id]),
+                       class: "form-select" %>
+      </div>
+      <div>
+        <label for="work_type" class="form-label text-xs">Work Type</label>
+        <%= select_tag :work_type,
+                       options_for_select([["All types", ""]] + Ticket.work_types.keys.map { |key| [key.humanize, key] }, params[:work_type]),
+                       class: "form-select" %>
+      </div>
+      <div>
+        <label for="status" class="form-label text-xs">Status</label>
+        <%= select_tag :status,
+                       options_for_select([["All status", ""]] + Ticket.statuses.keys.map { |key| [key.humanize, key] }, params[:status]),
+                       class: "form-select" %>
+      </div>
+      <div>
+        <label for="priority" class="form-label text-xs">Priority</label>
+        <%= select_tag :priority,
+                       options_for_select([["All priorities", ""]] + Ticket.priorities.keys.map { |key| [key.humanize, key] }, params[:priority]),
+                       class: "form-select" %>
+      </div>
+      <div class="flex items-end gap-2 xl:col-span-6">
+        <button type="button" class="btn btn-filter-reset gap-2" data-action="filter-form#clear">
+          <%= ui_icon(:x_mark) %>
+          <span>Reset Filters</span>
+        </button>
+        <p class="ml-auto text-xs text-slate-500">
+          <%= pluralize(@tickets_count, "ticket") %> shown
+          <% if @filters_applied %>
+            (filtered)
+          <% end %>
+        </p>
+      </div>
+    <% end %>
+  </div>
+
+  <%= turbo_frame_tag "tickets_results", class: "block min-w-0" do %>
+    <% if @tickets.any? %>
+      <div class="mb-2 flex items-center justify-end">
+        <p class="text-xs text-slate-500">Scroll horizontally to view all columns</p>
+      </div>
+      <div class="tickets-table-wrap">
+        <table class="table-shell tickets-table">
+          <thead>
+            <tr>
+              <th class="whitespace-nowrap">Ticket</th>
+              <th class="whitespace-nowrap">Title</th>
+              <th class="whitespace-nowrap">Project</th>
+              <th class="whitespace-nowrap">Priority</th>
+              <th class="whitespace-nowrap">Status</th>
+              <th class="whitespace-nowrap">Hours</th>
+              <th class="whitespace-nowrap">Target Window</th>
+              <th class="whitespace-nowrap">Last Activity</th>
+              <th class="whitespace-nowrap">Risk</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @tickets.each do |ticket| %>
+              <% logged_hours = ticket.attributes["logged_hours_total"].to_f %>
+              <% time_entries_count = ticket.attributes["time_entries_count"].to_i %>
+              <% planned_hours = ticket.decided_hours.presence || ticket.estimated_hours %>
+              <% overdue = ticket.closed_scope? && ticket.deadline.present? && ticket.deadline < Date.current && !ticket.completed? %>
+              <% over_budget = planned_hours.present? && logged_hours > planned_hours %>
+              <% unscheduled = ticket.scheduled_week? && ticket.project_schedule.blank? %>
+              <% no_estimate = planned_hours.blank? %>
+              <tr class="focus-within:bg-slate-50 hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open <%= ticket.ticket_number %>" data-controller="row-link" data-row-link-url-value="<%= ticket_path(ticket) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;">
+                  <%= link_to ticket.ticket_number, ticket_path(ticket), class: "btn-link font-medium", data: { turbo_frame: "_top" } %>
+                </td>
+                <td class="max-w-[320px] align-top" style="cursor: pointer;">
+                  <p class="ticket-title-clamp font-medium text-slate-900" title="<%= ticket.title %>"><%= ticket.title %></p>
+                </td>
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;"><%= ticket.project.name %></td>
+                <td style="cursor: pointer;">
+                  <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold <%= ticket.critical? ? "bg-rose-100 text-rose-700" : ticket.high? ? "bg-amber-100 text-amber-700" : ticket.medium? ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700" %>">
+                    <%= ticket.priority.humanize %>
+                  </span>
+                </td>
+                <td style="cursor: pointer;">
+                  <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold <%= ticket.completed? ? "bg-emerald-100 text-emerald-700" : ticket.blocked? ? "bg-rose-100 text-rose-700" : ticket.in_progress? ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700" %>">
+                    <%= ticket.status.humanize %>
+                  </span>
+                </td>
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;">
+                  <p class="font-medium text-slate-900 whitespace-nowrap">
+                    <%= logged_hours %>h
+                    <% if planned_hours.present? %>
+                      / <%= planned_hours %>h
+                    <% end %>
+                  </p>
+                  <p class="text-xs text-slate-500"><%= pluralize(time_entries_count, "entry") %></p>
+                </td>
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;">
+                  <% if ticket.scheduled_week? %>
+                    <% if ticket.project_schedule.present? %>
+                      <p class="font-medium text-slate-900 whitespace-nowrap"><%= ticket.project_schedule.week_start_date.strftime("%b %-d") %> - <%= ticket.project_schedule.week_end_date.strftime("%b %-d, %Y") %></p>
+                      <p class="text-xs text-slate-500">Scheduled week</p>
+                    <% else %>
+                      <p class="text-sm text-rose-600 whitespace-nowrap">No schedule linked</p>
+                    <% end %>
+                  <% else %>
+                    <p class="font-medium text-slate-900 whitespace-nowrap"><%= ticket.start_date&.strftime("%b %-d, %Y") || "-" %> → <%= ticket.deadline&.strftime("%b %-d, %Y") || "-" %></p>
+                    <p class="text-xs text-slate-500">Closed scope window</p>
+                  <% end %>
+                </td>
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;">
+                  <p class="text-sm text-slate-700 whitespace-nowrap"><%= time_ago_in_words(ticket.updated_at) %> ago</p>
+                </td>
+                <td class="align-top whitespace-nowrap" style="cursor: pointer;">
+                  <% if ticket.blocked? %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">Blocked</span>
+                  <% elsif overdue %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">Overdue</span>
+                  <% elsif over_budget %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Over budget</span>
+                  <% elsif unscheduled %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Unscheduled</span>
+                  <% elsif no_estimate %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">No estimate</span>
+                  <% else %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">On track</span>
+                  <% end %>
+                </td>
+                <td class="align-top whitespace-nowrap pr-5">
+                  <div class="flex items-center gap-3">
+                    <%= icon_link ticket_path(ticket), icon: :eye, title: "View ticket", data: { turbo_frame: "_top" } %>
+                    <% if policy(ticket).update? %>
+                      <%= icon_link edit_ticket_path(ticket), icon: :pencil, title: "Edit ticket", class_name: "icon-btn-primary", data: { turbo_frame: "_top" } %>
+                    <% end %>
+                    <% if policy(ticket).destroy? %>
+                      <%= icon_button ticket_path(ticket), icon: :trash, title: "Delete ticket", method: :delete, confirm: "Delete this ticket?", class_name: "icon-btn-danger" %>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @tickets_total_pages > 1 %>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">Page <%= @tickets_page %> of <%= @tickets_total_pages %></p>
+          <div class="flex items-center gap-1">
+            <% prev_params = request.query_parameters.merge(page: @tickets_page - 1) %>
+            <% next_params = request.query_parameters.merge(page: @tickets_page + 1) %>
+            <% if @tickets_page > 1 %>
+              <%= link_to "Prev", tickets_path(prev_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Prev</span>
+            <% end %>
+
+            <% [@tickets_page - 1, @tickets_page, @tickets_page + 1].each do |page_number| %>
+              <% next if page_number < 1 || page_number > @tickets_total_pages %>
+              <% page_params = request.query_parameters.merge(page: page_number) %>
+              <% active = page_number == @tickets_page %>
+              <%= link_to page_number, tickets_path(page_params), class: "btn #{active ? 'btn-primary' : 'btn-secondary'} px-3 py-1 text-xs" %>
+            <% end %>
+
+            <% if @tickets_page < @tickets_total_pages %>
+              <%= link_to "Next", tickets_path(next_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Next</span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="empty-state">
+        <p class="empty-title">No tickets found</p>
+        <p class="empty-copy">Try adjusting your search or filter selection.</p>
+      </div>
+    <% end %>
+  <% end %>
+</div>

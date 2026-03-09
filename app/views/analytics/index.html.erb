@@ -1,0 +1,228 @@
+<div class="space-y-4">
+  <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+    <div>
+      <h2 class="page-title">Analytics</h2>
+      <p class="page-subtitle">Track productivity trends, utilization, and estimate accuracy.</p>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <%= form_with url: analytics_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-7" do %>
+      <div>
+        <label for="start_month" class="form-label text-xs">From Month</label>
+        <%= select_tag :start_month,
+          options_for_select((1..12).map { |month| [Date::MONTHNAMES[month], month] }, params[:start_month].presence || @start_date.month),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="start_year" class="form-label text-xs">From Year</label>
+        <%= select_tag :start_year,
+          options_for_select(@year_options.map { |year| [year, year] }, params[:start_year].presence || @start_date.year),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="end_month" class="form-label text-xs">To Month</label>
+        <%= select_tag :end_month,
+          options_for_select((1..12).map { |month| [Date::MONTHNAMES[month], month] }, params[:end_month].presence || @end_date.month),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="end_year" class="form-label text-xs">To Year</label>
+        <%= select_tag :end_year,
+          options_for_select(@year_options.map { |year| [year, year] }, params[:end_year].presence || @end_date.year),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="project_id" class="form-label text-xs">Project</label>
+        <%= select_tag :project_id,
+          options_for_select([["All projects", ""]] + @projects_for_filter.map { |project| [project.name, project.id] }, params[:project_id]),
+          class: "form-select" %>
+      </div>
+      <% if @show_user_filter %>
+        <div>
+          <label for="user_id" class="form-label text-xs">User</label>
+          <%= select_tag :user_id,
+            options_for_select([["All users", ""]] + @users_for_filter.map { |user| [user.name, user.id] }, params[:user_id]),
+            class: "form-select" %>
+        </div>
+      <% end %>
+      <div class="flex items-end gap-2 <%= @show_user_filter ? "" : "xl:col-span-2" %>">
+        <%= submit_tag "Apply", class: "btn btn-primary" %>
+        <%= link_to "Reset", analytics_path, class: "btn btn-filter-reset" %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+    Showing <span class="font-semibold text-slate-900"><%= @entries_count %></span> entries from
+    <span class="font-semibold text-slate-900"><%= @start_date.strftime("%b %Y") %></span>
+    to
+    <span class="font-semibold text-slate-900"><%= @end_date.strftime("%b %Y") %></span>.
+    <% if @filters_applied %>
+      Filters are active.
+    <% end %>
+  </div>
+
+  <% if @no_results %>
+    <div class="empty-state">
+      <p class="empty-title">No analytics data for current filters</p>
+      <p class="empty-copy">Try widening the date range or clearing project/user filters.</p>
+    </div>
+  <% end %>
+
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Hours</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @total_hours %>h</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Entries</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @entries_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Projects</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @active_projects_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Contributors</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @active_users_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Avg / Active Day</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @average_hours_per_active_day %>h</p>
+    </div>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="card p-4">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">Developer Productivity (Hours / Month)</h3>
+      <%= line_chart @hours_by_month, library: { scales: { y: { beginAtZero: true } } } %>
+    </div>
+    <div class="card p-4">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">Team Utilization by Project</h3>
+      <%= pie_chart @hours_by_project %>
+    </div>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div class="card p-4 lg:col-span-2">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">Variance Overview (Top Tickets by Delta)</h3>
+      <% if @variance_chart_data.any? %>
+        <%= column_chart @variance_chart_data, library: { scales: { y: { beginAtZero: true } } } %>
+      <% else %>
+        <p class="text-sm text-slate-500">No estimate variance data for current filter scope.</p>
+      <% end %>
+    </div>
+    <div class="card p-4">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">Quick Insights</h3>
+      <% if @busiest_day.present? %>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p class="text-xs uppercase tracking-[0.1em] text-slate-500">Busiest Day</p>
+          <p class="mt-1 text-sm font-semibold text-slate-900"><%= @busiest_day[0].strftime("%b %-d, %Y") %></p>
+          <p class="mt-0.5 text-xs text-slate-600"><%= @busiest_day[1].to_f.round(2) %>h logged</p>
+        </div>
+      <% else %>
+        <p class="text-sm text-slate-500">No daily activity insights available.</p>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="card p-4">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">Project Drilldown</h3>
+      <% if @top_projects.any? %>
+        <div class="space-y-2">
+          <% @top_projects.each do |row| %>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <%= link_to row.project_name, project_path(row.project_id), class: "btn-link block truncate text-sm font-semibold", data: { turbo_frame: "_top" } %>
+                  <p class="mt-1 text-xs text-slate-500"><%= row.entries_count %> entries · last <%= row.last_entry_date.present? ? "#{time_ago_in_words(row.last_entry_date)} ago" : "-" %></p>
+                </div>
+                <div class="shrink-0 text-right">
+                  <p class="text-sm font-semibold text-slate-900"><%= row.total_hours.to_f.round(2) %>h</p>
+                  <p class="mt-1 text-[11px] text-slate-400">Total</p>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-sm text-slate-500">No project drilldown data for selected filters.</p>
+      <% end %>
+    </div>
+
+    <div class="card p-4">
+      <h3 class="mb-3 text-base font-semibold text-slate-900">User Drilldown</h3>
+      <% if @top_users.any? %>
+        <div class="space-y-2">
+          <% @top_users.each do |row| %>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-900"><%= row.user_name %></p>
+                  <p class="mt-1 text-xs text-slate-500"><%= row.entries_count %> entries · last <%= row.last_entry_date.present? ? "#{time_ago_in_words(row.last_entry_date)} ago" : "-" %></p>
+                </div>
+                <div class="shrink-0 text-right">
+                  <p class="text-sm font-semibold text-slate-900"><%= row.total_hours.to_f.round(2) %>h</p>
+                  <p class="mt-1 text-[11px] text-slate-400">Total</p>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-sm text-slate-500">No user drilldown data for selected filters.</p>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <h3 class="mb-3 text-base font-semibold text-slate-900">Estimated vs Actual (Top Variance Tickets)</h3>
+    <% if @estimated_vs_actual.any? %>
+      <div class="overflow-x-auto">
+        <table class="table-shell min-w-[920px]">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Project</th>
+              <th>Estimated</th>
+              <th>Actual</th>
+              <th>Variance</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @estimated_vs_actual.each do |row| %>
+              <tr>
+                <td class="font-medium text-slate-900"><%= row[:ticket_number] %></td>
+                <td><%= row[:project_name] %></td>
+                <td><%= row[:estimated_hours] %>h</td>
+                <td><%= row[:actual_hours] %>h</td>
+                <td>
+                  <span class="<%= row[:variance_hours] > 0 ? "text-rose-700" : row[:variance_hours] < 0 ? "text-emerald-700" : "text-slate-700" %> font-semibold">
+                    <%= row[:variance_hours] > 0 ? "+" : "" %><%= row[:variance_hours] %>h
+                  </span>
+                </td>
+                <td>
+                  <% case row[:state] %>
+                  <% when :over %>
+                    <span class="inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">Overrun</span>
+                  <% when :under %>
+                    <span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">Under</span>
+                  <% when :on_track %>
+                    <span class="inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">On Track</span>
+                  <% else %>
+                    <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">No Estimate</span>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="text-sm text-slate-500">No ticket effort data available for the selected filters.</p>
+    <% end %>
+  </div>
+</div>

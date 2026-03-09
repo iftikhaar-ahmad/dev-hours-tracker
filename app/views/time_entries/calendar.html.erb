@@ -1,0 +1,173 @@
+<div class="space-y-4">
+  <% prev_month = @calendar_month.prev_month %>
+  <% next_month = @calendar_month.next_month %>
+  <% nav_params = { project_id: params[:project_id].presence, user_id: params[:user_id].presence }.compact %>
+
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="min-w-0 md:max-w-sm">
+      <h2 class="page-title">Calendar Logging</h2>
+      <p class="page-subtitle">Track time across days, projects, and users.</p>
+    </div>
+    <div class="flex shrink-0 items-center gap-3">
+      <div class="flex items-center gap-2">
+        <%= button_with_icon "List View", time_entries_path, icon: :clock, style: "btn btn-secondary" %>
+        <%= button_with_icon "Today", calendar_time_entries_path(nav_params), icon: :calendar, style: "btn btn-secondary" %>
+      </div>
+      <div class="flex items-center gap-2">
+        <%= link_to calendar_time_entries_path(nav_params.merge(month: prev_month.month, year: prev_month.year)), class: "btn btn-secondary", title: "Previous month", aria: { label: "Previous month" } do %>
+          <%= ui_icon(:arrow_left) %>
+        <% end %>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
+          <%= @calendar_month.strftime("%b %Y") %>
+        </div>
+        <%= link_to calendar_time_entries_path(nav_params.merge(month: next_month.month, year: next_month.year)), class: "btn btn-secondary", title: "Next month", aria: { label: "Next month" } do %>
+          <%= ui_icon(:arrow_right) %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <div class="mb-3 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+      <p class="text-xs uppercase tracking-[0.12em] text-slate-500">Viewing Month</p>
+      <p class="text-sm font-semibold text-slate-900"><%= @calendar_month.strftime("%B %Y") %></p>
+    </div>
+    <%= form_with url: calendar_time_entries_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6" do %>
+      <div>
+        <label for="month" class="form-label text-xs">Month</label>
+        <%= select_tag :month,
+                       options_for_select((1..12).map { |m| [Date::MONTHNAMES[m], m] }, params[:month].presence || @calendar_month.month),
+                       class: "form-select" %>
+      </div>
+      <div>
+        <label for="year" class="form-label text-xs">Year</label>
+        <%= select_tag :year,
+                       options_for_select(@calendar_year_options.map { |year| [year, year] }, params[:year].presence || @calendar_month.year),
+                       class: "form-select" %>
+      </div>
+      <div>
+        <label for="project_id" class="form-label text-xs">Project</label>
+        <%= select_tag :project_id, options_for_select([["All projects", ""]] + @calendar_projects.map { |project| [project.name, project.id] }, params[:project_id]), class: "form-select" %>
+      </div>
+      <% if @show_user_filter %>
+        <div>
+          <label for="user_id" class="form-label text-xs">User</label>
+          <%= select_tag :user_id, options_for_select([["All users", ""]] + @calendar_users.map { |user| [user.name, user.id] }, params[:user_id]), class: "form-select" %>
+        </div>
+      <% end %>
+      <div class="flex items-end gap-2 <%= @show_user_filter ? "xl:col-span-2" : "xl:col-span-3" %>">
+        <%= submit_tag "Apply", class: "btn btn-primary" %>
+        <%= link_to "Reset", calendar_time_entries_path(month: Date.current.month, year: Date.current.year), class: "btn btn-filter-reset" %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Hours</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @month_total_hours %>h</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Entries</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @month_entries_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Active Days</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @active_days_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Projects Involved</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @projects_in_month %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Busiest Day</p>
+      <p class="mt-2 text-sm font-semibold text-slate-900"><%= @busiest_day.present? ? @busiest_day.strftime("%b %-d") : "-" %></p>
+      <p class="mt-1 text-xs text-slate-500"><%= @busiest_day_hours %>h</p>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto">
+    <section class="calendar-shell min-w-[980px]">
+      <div class="calendar-weekdays">
+        <% %w[Mon Tue Wed Thu Fri Sat Sun].each do |day_name| %>
+          <div class="calendar-weekday"><%= day_name %></div>
+        <% end %>
+      </div>
+
+      <div class="calendar-grid">
+        <% @calendar_days.each do |day| %>
+          <% entries = @entries_by_date[day] || [] %>
+          <% day_total = @daily_hours[day].to_f %>
+          <% outside_month = day.month != @calendar_month.month %>
+          <% is_today = day == Date.current %>
+          <% weekend = day.saturday? || day.sunday? %>
+          <% scheduled_projects = @scheduled_dates[day] || [] %>
+          <% scheduled_day = scheduled_projects.any? %>
+          <% deadline_projects = @project_deadlines_by_date[day] || [] %>
+          <% deadline_day = deadline_projects.any? %>
+          <article class="calendar-day <%= "calendar-day-outside" if outside_month %> <%= "calendar-day-weekend" if weekend %> <%= "calendar-weekend-highlight" if weekend && !outside_month %> <%= "calendar-day-scheduled" if scheduled_day && !outside_month %> <%= "calendar-day-deadline" if deadline_day && !outside_month %> <%= "calendar-day-today" if is_today %>">
+            <div class="calendar-day-head">
+              <p class="calendar-day-number"><%= day.day %></p>
+              <div class="flex items-center gap-1">
+                <% if weekend && !outside_month %>
+                  <span class="calendar-weekend-badge"><%= day.saturday? ? "Sat" : "Sun" %></span>
+                <% end %>
+                <% if is_today %>
+                  <span class="calendar-flag calendar-flag-today">Today</span>
+                <% end %>
+                <% if entries.any? %>
+                  <span class="calendar-day-count"><%= entries.size %></span>
+                <% end %>
+                <% if scheduled_day && !outside_month %>
+                  <span class="calendar-flag calendar-flag-scheduled">S</span>
+                <% end %>
+                <% if deadline_day && !outside_month %>
+                  <span class="calendar-flag calendar-flag-deadline">D</span>
+                <% end %>
+                <% if day_total.positive? %>
+                  <span class="calendar-day-total"><%= day_total %>h</span>
+                <% end %>
+              </div>
+            </div>
+
+            <div class="calendar-day-body <%= "calendar-day-body-scroll" if entries.size > 3 %>">
+              <% if scheduled_day && !outside_month %>
+                <div class="calendar-scheduled-note" title="<%= scheduled_projects.join(', ') %>">
+                  Scheduled: <%= scheduled_projects.first %><%= " +#{scheduled_projects.size - 1}" if scheduled_projects.size > 1 %>
+                </div>
+              <% end %>
+              <% if deadline_day && !outside_month %>
+                <div class="calendar-deadline-note" title="<%= deadline_projects.join(', ') %>">
+                  Deadline: <%= deadline_projects.first %><%= " +#{deadline_projects.size - 1}" if deadline_projects.size > 1 %>
+                </div>
+              <% end %>
+              <% if entries.any? %>
+                <% entries.first(3).each do |entry| %>
+                  <%= link_to time_entry_path(entry), class: "calendar-entry", data: { turbo_frame: "_top" } do %>
+                    <span class="calendar-entry-dot" style="background-color: <%= project_calendar_color(entry.project_id) %>"></span>
+                    <span class="calendar-entry-main">
+                      <span class="calendar-entry-ticket"><%= entry.ticket.ticket_number %></span>
+                      <span class="calendar-entry-hours"><%= entry.hours %>h</span>
+                    </span>
+                  <% end %>
+                <% end %>
+
+                <% if entries.size > 3 %>
+                  <%= link_to "View all #{entries.size}", time_entries_path(date_from: day, date_to: day), class: "calendar-more-link", data: { turbo_frame: "_top" } %>
+                <% end %>
+              <% elsif !outside_month %>
+                <p class="calendar-empty-copy">No logs</p>
+              <% end %>
+            </div>
+
+            <% unless outside_month %>
+              <div class="calendar-day-foot">
+                <%= link_to "Log", new_time_entry_path(time_entry: { entry_date: day }), class: "calendar-log-link", data: { turbo_frame: "_top" } %>
+              </div>
+            <% end %>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  </div>
+</div>

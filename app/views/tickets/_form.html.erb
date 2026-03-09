@@ -1,0 +1,116 @@
+<%= form_with model: @ticket, class: "space-y-5", data: { controller: "ticket-form" } do |f| %>
+  <% if @ticket.errors.any? %>
+    <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+      <p class="text-sm font-semibold text-rose-700">Please fix the following errors:</p>
+      <ul class="mt-2 list-disc pl-5 text-sm text-rose-700">
+        <% @ticket.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Ticket Basics</h3>
+    <div class="mt-3 grid gap-4 md:grid-cols-3">
+      <div>
+        <%= f.label :project_id, class: "form-label" %>
+        <%= f.collection_select :project_id, @projects, :id, :name, {}, class: "form-select", data: { ticket_form_target: "project", action: "change->ticket-form#sync" } %>
+        <% if @ticket.errors[:project].any? %>
+          <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:project].first %></p>
+        <% end %>
+      </div>
+      <div>
+        <%= f.label :work_type, class: "form-label" %>
+        <%= f.select :work_type, Ticket.work_types.keys.map { |k| [k.humanize, k] }, {}, class: "form-select", data: { ticket_form_target: "workType", action: "change->ticket-form#sync" } %>
+      </div>
+      <div>
+        <%= f.label :ticket_number, class: "form-label" %>
+        <%= f.text_field :ticket_number, class: "form-input", placeholder: "e.g. PROJ-101" %>
+        <% if @ticket.errors[:ticket_number].any? %>
+          <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:ticket_number].first %></p>
+        <% end %>
+      </div>
+      <div class="md:col-span-3">
+        <%= f.label :title, class: "form-label" %>
+        <%= f.text_field :title, class: "form-input", placeholder: "Concise outcome-focused title" %>
+        <% if @ticket.errors[:title].any? %>
+          <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:title].first %></p>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Scheduling Window</h3>
+
+    <div class="mt-3" data-ticket-form-target="scheduledSection">
+      <%= f.label :project_schedule_id, "Scheduled Week", class: "form-label" %>
+      <select name="ticket[project_schedule_id]" id="ticket_project_schedule_id" class="form-select" data-ticket-form-target="scheduleSelect">
+        <option value="">Select a scheduled week</option>
+        <% @project_schedules.each do |schedule| %>
+          <option value="<%= schedule.id %>" data-project-id="<%= schedule.project_id %>" data-ticket-form-target="scheduleOption" <%= "selected" if @ticket.project_schedule_id == schedule.id %>>
+            <%= "#{schedule.project.name} · #{schedule.week_start_date} - #{schedule.week_end_date} (#{schedule.allocated_hours}h)" %>
+          </option>
+        <% end %>
+      </select>
+      <p class="mt-1 text-xs text-slate-500">Required for scheduled-week tickets. Options are filtered by selected project.</p>
+      <% if @ticket.errors[:project_schedule].any? %>
+        <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:project_schedule].first %></p>
+      <% end %>
+    </div>
+
+    <div class="mt-3 grid gap-4 md:grid-cols-2" data-ticket-form-target="closedScopeSection">
+      <div>
+        <%= f.label :start_date, class: "form-label" %>
+        <%= f.date_field :start_date, class: "form-input", data: { ticket_form_target: "startDate" } %>
+      </div>
+      <div>
+        <%= f.label :deadline, class: "form-label" %>
+        <%= f.date_field :deadline, class: "form-input", data: { ticket_form_target: "deadline" } %>
+        <p class="mt-1 text-xs text-slate-500">Required for closed-scope tickets unless project has deadline.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Effort and Workflow</h3>
+    <div class="mt-3 grid gap-4 md:grid-cols-4">
+      <div>
+        <%= f.label :estimated_hours, class: "form-label" %>
+        <%= f.number_field :estimated_hours, step: 0.25, class: "form-input" %>
+        <% if @ticket.errors[:estimated_hours].any? %>
+          <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:estimated_hours].first %></p>
+        <% end %>
+      </div>
+      <div>
+        <%= f.label :decided_hours, class: "form-label" %>
+        <%= f.number_field :decided_hours, step: 0.25, class: "form-input" %>
+        <% if @ticket.errors[:decided_hours].any? %>
+          <p class="mt-1 text-xs text-rose-600"><%= @ticket.errors[:decided_hours].first %></p>
+        <% end %>
+      </div>
+      <div>
+        <%= f.label :priority, class: "form-label" %>
+        <%= f.select :priority, Ticket.priorities.keys.map { |k| [k.humanize, k] }, {}, class: "form-select" %>
+      </div>
+      <div>
+        <%= f.label :status, class: "form-label" %>
+        <%= f.select :status, Ticket.statuses.keys.map { |k| [k.humanize, k] }, {}, class: "form-select" %>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Description</h3>
+    <div class="mt-3">
+      <%= f.label :description, class: "form-label" %>
+      <%= f.text_area :description, rows: 5, class: "form-textarea", placeholder: "Context, acceptance criteria, and notes for the assignee..." %>
+    </div>
+  </section>
+
+  <div class="flex items-center gap-2">
+    <%= link_to "Cancel", (@ticket.persisted? ? ticket_path(@ticket) : tickets_path), class: "btn btn-secondary" %>
+    <%= f.submit (@ticket.persisted? ? "Update Ticket" : "Create Ticket"), class: "btn btn-primary" %>
+  </div>
+<% end %>

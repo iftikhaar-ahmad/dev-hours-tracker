@@ -1,0 +1,238 @@
+<div class="space-y-5">
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div>
+      <h2 class="page-title"><%= Date::MONTHNAMES[@monthly_report.month] %> <%= @monthly_report.year %> Report</h2>
+      <p class="page-subtitle">
+        <%= @monthly_report.user.name %> ·
+        <%= @monthly_report.period_start.strftime("%b %-d") %> - <%= @monthly_report.period_end.strftime("%b %-d, %Y") %> ·
+        Updated <%= time_ago_in_words(@monthly_report.updated_at) %> ago
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <%= back_button monthly_reports_path %>
+      <% if policy(@monthly_report).destroy? %>
+        <%= button_to "Delete Report",
+          monthly_report_path(@monthly_report),
+          method: :delete,
+          data: { turbo_confirm: "Delete this monthly draft report? This action cannot be undone." },
+          class: "btn btn-danger" %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="card flex min-h-[106px] flex-col justify-between p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Hours</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @monthly_report.total_hours %>h</p>
+    </div>
+    <div class="card flex min-h-[106px] flex-col justify-between p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Entries</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @entries_count %></p>
+    </div>
+    <div class="card flex min-h-[106px] flex-col justify-between p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Active Days</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @active_days_count %></p>
+    </div>
+    <div class="card flex min-h-[106px] flex-col justify-between p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Avg / Active Day</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @average_hours_per_active_day %>h</p>
+    </div>
+  </div>
+
+  <% slack_draft = monthly_report_slack_draft(
+    report: @monthly_report,
+    entries_count: @entries_count,
+    active_days_count: @active_days_count,
+    avg_hours_per_day: @average_hours_per_active_day,
+    project_hours: @project_hours,
+    ticket_hours: @ticket_hours
+  ) %>
+  <% slack_draft_rows = [[slack_draft.lines.count + 2, 12].max, 36].min %>
+
+  <div class="card p-4" data-controller="copy-text" data-copy-text-default-label-value="Copy Draft" data-copy-text-success-label-value="Copied">
+    <div class="mb-3 flex items-start justify-between gap-3">
+      <div>
+        <h3 class="text-base font-semibold text-slate-900">Slack Draft</h3>
+        <p class="text-sm text-slate-500">Auto-generated report text. Copy and paste manually in Slack.</p>
+      </div>
+      <button type="button" class="btn btn-secondary gap-2" data-action="copy-text#copy">
+        <%= ui_icon(:report) %>
+        <span data-copy-text-target="label">Copy Draft</span>
+      </button>
+    </div>
+    <textarea readonly rows="<%= slack_draft_rows %>" data-copy-text-target="source" class="form-textarea font-mono text-xs leading-5"><%= slack_draft %></textarea>
+  </div>
+
+  <div class="card p-4" data-controller="project-breakdown" data-project-breakdown-default-id-value="<%= @default_project_breakdown_id %>">
+    <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+      <h3 class="text-base font-semibold text-slate-900">Project-wise Breakdown</h3>
+      <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"><span data-project-breakdown-target="visibleCount"><%= @project_breakdowns.size %></span>/<%= @project_breakdowns.size %> projects</span>
+    </div>
+
+    <% if @project_breakdowns.any? %>
+      <div class="mb-3">
+        <label class="form-label text-xs">Search project</label>
+        <input
+          type="text"
+          class="form-input"
+          placeholder="Filter by project name..."
+          data-project-breakdown-target="query"
+          data-action="input->project-breakdown#filter"
+        >
+      </div>
+
+      <div class="mb-3 overflow-x-auto pb-1">
+        <div class="flex min-w-max gap-2">
+          <% @project_breakdowns.each do |project| %>
+            <% project_draft = monthly_report_project_slack_draft(report: @monthly_report, project_breakdown: project) %>
+            <button
+              type="button"
+              class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              data-project-breakdown-target="tab"
+              data-project-id="<%= project[:project_id] %>"
+              data-project-name="<%= project[:project_name] %>"
+              data-project-url="<%= project_path(project[:project_id]) %>"
+              data-total-hours="<%= project[:total_hours] %>"
+              data-entries-count="<%= project[:entries_count] %>"
+              data-active-days-count="<%= project[:active_days_count] %>"
+              data-tickets-count="<%= project[:tickets_count] %>"
+              data-top-tickets="<%= json_escape(project[:top_tickets].to_json) %>"
+              data-draft-text="<%= json_escape(project_draft) %>"
+              data-action="click->project-breakdown#select"
+            >
+              <p class="truncate font-semibold"><%= project[:project_name] %></p>
+              <p class="mt-1 text-xs text-slate-500"><%= project[:total_hours] %>h · <%= project[:tickets_count] %> tickets</p>
+            </button>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500" data-project-breakdown-target="emptyState">
+        No projects match your search.
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3" data-project-breakdown-target="detail" data-controller="copy-text" data-copy-text-default-label-value="Copy Project Draft" data-copy-text-success-label-value="Copied">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <a href="#" class="btn-link text-sm font-semibold" data-project-breakdown-target="detailTitle" data-turbo-frame="_top"></a>
+          <button type="button" class="btn btn-secondary px-3 py-1.5 text-xs" data-action="copy-text#copy">
+            <span data-copy-text-target="label">Copy Project Draft</span>
+          </button>
+        </div>
+
+        <div class="mb-3 grid gap-2 sm:grid-cols-4">
+          <div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
+            <p class="text-[10px] uppercase tracking-[0.08em] text-slate-500">Hours</p>
+            <p class="mt-1 text-sm font-semibold text-slate-900" data-project-breakdown-target="detailHours"></p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
+            <p class="text-[10px] uppercase tracking-[0.08em] text-slate-500">Entries</p>
+            <p class="mt-1 text-sm font-semibold text-slate-900" data-project-breakdown-target="detailEntries"></p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
+            <p class="text-[10px] uppercase tracking-[0.08em] text-slate-500">Active Days</p>
+            <p class="mt-1 text-sm font-semibold text-slate-900" data-project-breakdown-target="detailDays"></p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
+            <p class="text-[10px] uppercase tracking-[0.08em] text-slate-500">Tickets</p>
+            <p class="mt-1 text-sm font-semibold text-slate-900" data-project-breakdown-target="detailTickets"></p>
+          </div>
+        </div>
+
+        <div class="mb-3 rounded-lg border border-slate-200 bg-slate-100 p-2">
+          <p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Top Tickets</p>
+          <div class="space-y-1.5" data-project-breakdown-target="detailTopTickets"></div>
+        </div>
+
+        <textarea readonly rows="8" data-copy-text-target="source" data-project-breakdown-target="detailDraft" class="form-textarea font-mono text-xs leading-5"></textarea>
+      </div>
+    <% else %>
+      <p class="text-sm text-slate-500">No project activity for this report period.</p>
+    <% end %>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-12">
+    <div class="card p-4 sm:col-span-8">
+      <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-semibold text-slate-900">Daily Breakdown</h3>
+        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"><%= @daily_groups.size %> day<%= "s" if @daily_groups.size != 1 %></span>
+      </div>
+
+      <% if @daily_groups.any? %>
+        <div class="space-y-3">
+          <% @daily_groups.each do |date, entries| %>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <p class="text-sm font-semibold text-slate-900"><%= date.strftime("%A, %b %-d, %Y") %></p>
+                <span class="inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700"><%= entries.sum(&:hours) %>h</span>
+              </div>
+              <div class="space-y-1.5">
+                <% entries.each do |entry| %>
+                  <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    <div class="flex items-start justify-between gap-2 text-xs">
+                      <p class="min-w-0 font-semibold text-slate-900"><%= entry.ticket.ticket_number %></p>
+                      <span class="shrink-0 font-semibold text-slate-800"><%= entry.hours %>h</span>
+                    </div>
+                    <p class="mt-0.5 text-xs text-slate-600">
+                      <%= entry.project.name %>
+                      <% if entry.notes.present? %>
+                        · <span class="text-slate-500"><%= entry.notes.truncate(70) %></span>
+                      <% end %>
+                    </p>
+                  </div>
+                <% end %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-sm text-slate-500">No time entries exist for this period.</p>
+      <% end %>
+    </div>
+
+    <div class="card p-4 sm:col-span-4">
+      <div class="space-y-5">
+        <section>
+          <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="text-base font-semibold text-slate-900">Project Hours</h3>
+            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"><%= @project_hours.size %></span>
+          </div>
+          <% if @project_hours.any? %>
+            <div class="space-y-2.5">
+              <% @project_hours.first(8).each do |row| %>
+                <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                  <%= link_to row[:project_name], project_path(row[:project_id]), class: "btn-link truncate", data: { turbo_frame: "_top" } %>
+                  <span class="ml-2 shrink-0 font-semibold text-slate-900"><%= row[:hours] %>h</span>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-sm text-slate-500">No project activity.</p>
+          <% end %>
+        </section>
+
+        <section class="border-t border-slate-200 pt-4">
+          <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="text-base font-semibold text-slate-900">Top Tickets</h3>
+            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"><%= @ticket_hours.size %></span>
+          </div>
+          <% if @ticket_hours.any? %>
+            <div class="space-y-2.5">
+              <% @ticket_hours.first(8).each do |row| %>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <%= link_to row[:ticket_number], ticket_path(row[:ticket_id]), class: "btn-link text-sm font-semibold", data: { turbo_frame: "_top" } %>
+                    <span class="text-sm font-semibold text-slate-900"><%= row[:hours] %>h</span>
+                  </div>
+                  <p class="mt-0.5 truncate text-xs text-slate-500"><%= row[:ticket_title] %></p>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-sm text-slate-500">No ticket activity.</p>
+          <% end %>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>

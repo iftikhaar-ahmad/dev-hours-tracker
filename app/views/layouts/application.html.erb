@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || "DEVTRACK" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
+    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+  </head>
+
+  <body>
+    <% toast_entries = flash_toast_entries(flash.to_hash.except("timedout")) %>
+    <% if toast_entries.present? %>
+      <div class="toast-stack" aria-live="polite" aria-atomic="true">
+        <% toast_entries.each do |entry| %>
+          <% variant = flash_toast_variant(entry[:type]) %>
+          <% lines = flash_toast_lines(entry[:message]) %>
+          <div class="toast toast-<%= variant %>" role="status" data-controller="toast" data-toast-timeout-value="5200">
+            <div class="toast-icon mt-0.5">
+              <%= ui_icon(flash_toast_icon(entry[:type]), classes: "h-5 w-5") %>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="toast-title text-xs font-semibold uppercase tracking-[0.12em]"><%= flash_toast_title(entry[:type]) %></p>
+              <p class="toast-message mt-1 whitespace-pre-line text-sm leading-5"><%= lines.join("\n") %></p>
+            </div>
+            <button type="button" class="toast-close" data-action="toast#close" aria-label="Dismiss message">
+              <%= ui_icon(:x_mark, classes: "h-4 w-4") %>
+            </button>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if user_signed_in? %>
+      <%= render "shared/app_shell" %>
+    <% else %>
+      <div class="min-h-screen">
+        <%= yield %>
+      </div>
+    <% end %>
+  </body>
+</html>

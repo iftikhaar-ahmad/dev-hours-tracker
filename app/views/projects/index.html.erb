@@ -1,0 +1,233 @@
+<div class="space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="page-title">Projects</h2>
+    <% if current_user.manager? %>
+      <%= button_with_icon "New Project", new_project_path, icon: :plus %>
+    <% end %>
+  </div>
+
+  <% persistent_params = { sort_by: params[:sort_by].presence, sort_dir: params[:sort_dir].presence }.compact %>
+  <% current_filter_params = persistent_params.merge({ q: params[:q].presence, project_type: params[:project_type].presence, status: params[:status].presence }.compact) %>
+
+  <div class="card p-4">
+    <%= form_with url: projects_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-7", data: { controller: "filter-form", turbo_frame: "projects_results", action: "input->filter-form#queueSubmit change->filter-form#submitNow" } do %>
+      <div class="xl:col-span-2">
+        <label for="q" class="form-label text-xs">Search</label>
+        <%= text_field_tag :q, params[:q], class: "form-input", placeholder: "Project name or description..." %>
+      </div>
+      <div>
+        <label for="project_type" class="form-label text-xs">Type</label>
+        <%= select_tag :project_type,
+          options_for_select([["All types", ""]] + Project.project_types.keys.map { |key| [key.humanize, key] }, params[:project_type]),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="status" class="form-label text-xs">Status</label>
+        <%= select_tag :status,
+          options_for_select([["All status", ""]] + Project.statuses.keys.map { |key| [key.humanize, key] }, params[:status]),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="sort_by" class="form-label text-xs">Sort By</label>
+        <%= select_tag :sort_by,
+          options_for_select([["Last updated", ""], ["Name", "name"], ["Status", "status"], ["Open tickets", "open_tickets"], ["Deadline", "deadline"], ["Last activity", "last_activity"]], params[:sort_by]),
+          class: "form-select" %>
+      </div>
+      <div>
+        <label for="sort_dir" class="form-label text-xs">Direction</label>
+        <%= select_tag :sort_dir,
+          options_for_select([["Descending", "desc"], ["Ascending", "asc"]], params[:sort_dir].presence || "desc"),
+          class: "form-select" %>
+      </div>
+      <div class="flex items-end gap-2">
+        <button type="button" class="btn btn-filter-reset gap-2" data-action="filter-form#clear">
+          <%= ui_icon(:x_mark) %>
+          <span>Reset Filters</span>
+        </button>
+      </div>
+      <div class="md:col-span-2 xl:col-span-7">
+        <p class="text-right text-xs text-slate-500">
+          <%= pluralize(@projects_count, "project") %> shown
+          <% if @filters_applied %>
+            (filtered)
+          <% end %>
+        </p>
+      </div>
+    <% end %>
+  </div>
+
+  <%= turbo_frame_tag "projects_results" do %>
+    <% if current_filter_params.any? %>
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <p class="text-xs font-medium uppercase tracking-[0.08em] text-slate-500">Active filters</p>
+
+        <% if current_filter_params[:q].present? %>
+          <%= link_to projects_path(current_filter_params.except(:q)), class: "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50", title: "Remove search filter", data: { turbo_frame: "_top" } do %>
+            <span class="text-slate-500">Search:</span>
+            <span class="max-w-[180px] truncate text-slate-800"><%= current_filter_params[:q] %></span>
+            <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <%= ui_icon(:x_mark, classes: "h-2.5 w-2.5") %>
+            </span>
+          <% end %>
+        <% end %>
+
+        <% if current_filter_params[:project_type].present? %>
+          <%= link_to projects_path(current_filter_params.except(:project_type)), class: "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50", title: "Remove type filter", data: { turbo_frame: "_top" } do %>
+            <span class="text-slate-500">Type:</span>
+            <span class="text-slate-800"><%= current_filter_params[:project_type].humanize %></span>
+            <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <%= ui_icon(:x_mark, classes: "h-2.5 w-2.5") %>
+            </span>
+          <% end %>
+        <% end %>
+
+        <% if current_filter_params[:status].present? %>
+          <%= link_to projects_path(current_filter_params.except(:status)), class: "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50", title: "Remove status filter", data: { turbo_frame: "_top" } do %>
+            <span class="text-slate-500">Status:</span>
+            <span class="text-slate-800"><%= current_filter_params[:status].humanize %></span>
+            <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <%= ui_icon(:x_mark, classes: "h-2.5 w-2.5") %>
+            </span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Projects</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @projects_count %></p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Active</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @active_count %></p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Paused</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @paused_count %></p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Completed</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @completed_count %></p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Archived</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @archived_count %></p>
+      </div>
+    </div>
+
+    <% if @projects.any? %>
+      <div class="mt-4 overflow-x-auto">
+        <table class="table-shell min-w-[1120px]">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Members</th>
+              <th>Tickets</th>
+              <th>Last Activity</th>
+              <th>Risk</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @projects.each do |project| %>
+              <% total_tickets = project.attributes["total_tickets_count"].to_i %>
+              <% open_tickets = project.attributes["open_tickets_count"].to_i %>
+              <% blocked_tickets = project.attributes["blocked_tickets_count"].to_i %>
+              <% last_ticket_activity_at = project.attributes["last_ticket_activity_at"] %>
+              <% last_activity_at = [project.updated_at, last_ticket_activity_at].compact.max %>
+              <% lead_membership = project.project_memberships.find { |membership| membership.project_lead? } %>
+              <% members_count = project.project_memberships.size %>
+              <% overdue = project.closed_scope? && project.deadline.present? && project.deadline < Date.current && !project.completed? %>
+              <% stale = last_activity_at.present? && last_activity_at < 14.days.ago %>
+              <tr class="focus-within:bg-slate-50 hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open <%= project.name %>" data-controller="row-link" data-row-link-url-value="<%= project_path(project) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                <td class="cursor-pointer" style="cursor: pointer;"><span class="font-medium text-slate-900"><%= project.name %></span></td>
+                <td class="cursor-pointer" style="cursor: pointer;"><%= project.project_type.humanize %></td>
+                <td class="cursor-pointer" style="cursor: pointer;">
+                  <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold <%= project.active? ? "bg-emerald-100 text-emerald-700" : project.paused? ? "bg-amber-100 text-amber-700" : project.completed? ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700" %>">
+                    <%= project.status.humanize %>
+                  </span>
+                </td>
+                <td class="cursor-pointer" style="cursor: pointer;">
+                  <p class="text-sm font-medium text-slate-900"><%= pluralize(members_count, "member") %></p>
+                  <p class="text-xs text-slate-500"><%= lead_membership.present? ? "Lead: #{lead_membership.user.name}" : "No lead assigned" %></p>
+                </td>
+                <td class="cursor-pointer" style="cursor: pointer;">
+                  <p class="text-sm font-medium text-slate-900"><%= open_tickets %> open / <%= total_tickets %> total</p>
+                  <p class="text-xs text-slate-500"><%= blocked_tickets %> blocked</p>
+                </td>
+                <td class="cursor-pointer whitespace-nowrap" style="cursor: pointer;">
+                  <% if last_activity_at.present? %>
+                    <p class="text-sm text-slate-700"><%= time_ago_in_words(last_activity_at) %> ago</p>
+                  <% else %>
+                    <p class="text-sm text-slate-500">No activity</p>
+                  <% end %>
+                </td>
+                <td class="cursor-pointer" style="cursor: pointer;">
+                  <% if project.paused? %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Paused</span>
+                  <% elsif overdue %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">Overdue</span>
+                  <% elsif blocked_tickets.positive? %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Blocked</span>
+                  <% elsif stale && open_tickets.positive? %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Stale</span>
+                  <% else %>
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">On track</span>
+                  <% end %>
+                </td>
+                <td>
+                  <div class="flex gap-3">
+                    <%= icon_link project_path(project), icon: :eye, title: "View project", data: { turbo_frame: "_top" } %>
+                    <% if policy(project).update? %>
+                      <%= icon_link edit_project_path(project), icon: :pencil, title: "Edit project", class_name: "icon-btn-primary", data: { turbo_frame: "_top" } %>
+                    <% end %>
+                    <% if policy(project).destroy? %>
+                      <%= icon_button project_path(project), icon: :trash, title: "Delete project", method: :delete, confirm: "Delete this project?", class_name: "icon-btn-danger" %>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @projects_total_pages > 1 %>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">Page <%= @projects_page %> of <%= @projects_total_pages %></p>
+          <div class="flex items-center gap-1">
+            <% prev_params = request.query_parameters.merge(page: @projects_page - 1) %>
+            <% next_params = request.query_parameters.merge(page: @projects_page + 1) %>
+            <% if @projects_page > 1 %>
+              <%= link_to "Prev", projects_path(prev_params), class: "btn btn-secondary px-3 py-1 text-xs", data: { turbo_frame: "_top" } %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Prev</span>
+            <% end %>
+
+            <% [@projects_page - 1, @projects_page, @projects_page + 1].each do |page_number| %>
+              <% next if page_number < 1 || page_number > @projects_total_pages %>
+              <% page_params = request.query_parameters.merge(page: page_number) %>
+              <% active = page_number == @projects_page %>
+              <%= link_to page_number, projects_path(page_params), class: "btn #{active ? 'btn-primary' : 'btn-secondary'} px-3 py-1 text-xs", data: { turbo_frame: "_top" } %>
+            <% end %>
+
+            <% if @projects_page < @projects_total_pages %>
+              <%= link_to "Next", projects_path(next_params), class: "btn btn-secondary px-3 py-1 text-xs", data: { turbo_frame: "_top" } %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Next</span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="empty-state">
+        <p class="empty-title"><%= @filters_applied ? "No projects found for selected filters" : "No projects yet" %></p>
+        <p class="empty-copy">
+          <%= @filters_applied ? "Try resetting filters or broadening your search." : "Create your first project to start scheduling work and tracking developer hours." %>
+        </p>
+      </div>
+    <% end %>
+  <% end %>
+</div>

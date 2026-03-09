@@ -1,0 +1,234 @@
+<div class="space-y-5">
+  <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <div>
+      <h2 class="page-title"><%= @project.name %></h2>
+      <p class="page-subtitle"><%= @project.description.presence || "No description provided." %></p>
+    </div>
+    <% if current_user.manager? %>
+      <div class="flex gap-2">
+        <%= back_button projects_path %>
+        <%= icon_link edit_project_path(@project), icon: :pencil, title: "Edit project", class_name: "icon-btn-primary" %>
+        <%= icon_button project_path(@project), icon: :trash, title: "Delete project", method: :delete, confirm: "Delete this project?", class_name: "icon-btn-danger" %>
+      </div>
+    <% else %>
+      <%= back_button projects_path %>
+    <% end %>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-400">Type</p>
+      <p class="mt-1.5 text-lg font-semibold text-slate-900"><%= @project.project_type.humanize %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-400">Status</p>
+      <p class="mt-1.5 text-lg font-semibold text-slate-900"><%= @project.status.humanize %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-400">Members</p>
+      <p class="mt-1.5 text-lg font-semibold text-slate-900"><%= @memberships.count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-400">Decided Hours</p>
+      <p class="mt-1.5 text-lg font-semibold text-slate-900"><%= @project.decided_hours || "-" %></p>
+    </div>
+  </div>
+
+  <section class="card p-6 space-y-5">
+    <div>
+      <h3 class="text-lg font-semibold text-slate-900">Scheduled Weeks</h3>
+      <p class="mt-1 text-sm text-slate-500">Project planning overview, weekly schedule table, and quick add section.</p>
+    </div>
+
+    <% if @project.scheduled? %>
+      <% total_allocated_hours = @schedules.sum { |schedule| schedule.allocated_hours.to_f } %>
+      <% current_weeks = @schedules.count { |schedule| Date.current.between?(schedule.week_start_date, schedule.week_end_date) } %>
+      <% upcoming_weeks = @schedules.count { |schedule| schedule.week_start_date > Date.current } %>
+      <% completed_weeks = @schedules.size - current_weeks - upcoming_weeks %>
+
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Weeks</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @schedules.size %></p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Allocated Hours</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900"><%= total_allocated_hours %>h</p>
+        </div>
+        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+          <p class="text-[11px] uppercase tracking-[0.14em] text-blue-700">Current Weeks</p>
+          <p class="mt-2 text-2xl font-semibold text-blue-800"><%= current_weeks %></p>
+        </div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p class="text-[11px] uppercase tracking-[0.14em] text-amber-700">Upcoming Weeks</p>
+          <p class="mt-2 text-2xl font-semibold text-amber-800"><%= upcoming_weeks %></p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4">
+          <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Completed Weeks</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-700"><%= completed_weeks %></p>
+        </div>
+      </div>
+
+      <% if @schedules.any? %>
+        <% month_filters = @schedules.map { |schedule| [schedule.week_start_date.strftime("%B %Y"), schedule.week_start_date.strftime("%Y-%m")] }.uniq %>
+        <% schedule_columns = current_user.manager? ? 8 : 7 %>
+        <section class="rounded-2xl border border-slate-200 bg-white p-4" data-controller="schedule-filter">
+          <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm font-medium text-slate-700">Scheduled Weeks Table</p>
+            <div class="flex items-center gap-2">
+              <label for="schedule-month-filter" class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">Month</label>
+              <select id="schedule-month-filter" class="form-select w-[200px]" data-schedule-filter-target="select" data-action="change->schedule-filter#filter">
+                <option value="all">All Months</option>
+                <% month_filters.each do |month_label, month_key| %>
+                  <option value="<%= month_key %>"><%= month_label %></option>
+                <% end %>
+              </select>
+            </div>
+          </div>
+
+          <div class="max-h-[520px] overflow-auto rounded-2xl border border-slate-200">
+            <table class="w-full min-w-[860px] text-left text-sm">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Week</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Date Range</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Month</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Duration</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Timing</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Status</th>
+                  <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Allocated</th>
+                  <% if current_user.manager? %>
+                    <th class="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Actions</th>
+                  <% end %>
+                </tr>
+              </thead>
+              <tbody>
+                <% previous_month = nil %>
+                <% @schedules.each do |schedule| %>
+                  <% month_key = schedule.week_start_date.strftime("%Y-%m") %>
+                  <% month_label = schedule.week_start_date.strftime("%B %Y") %>
+                  <% if previous_month != month_label %>
+                    <tr class="border-t border-slate-200 bg-slate-50" data-schedule-filter-target="separator" data-month-key="<%= month_key %>">
+                      <td colspan="<%= schedule_columns %>" class="px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500"><%= month_label %></td>
+                    </tr>
+                    <% previous_month = month_label %>
+                  <% end %>
+
+                  <% is_current = Date.current.between?(schedule.week_start_date, schedule.week_end_date) %>
+                  <% is_upcoming = schedule.week_start_date > Date.current %>
+                  <% start_offset_days = (schedule.week_start_date - Date.current).to_i %>
+                  <% end_offset_days = (schedule.week_end_date - Date.current).to_i %>
+                  <tr class="border-t border-slate-200 <%= is_current ? "bg-blue-50/70" : "bg-white hover:bg-slate-50" %>" data-schedule-filter-target="row" data-month-key="<%= month_key %>">
+                    <td class="px-4 py-3 align-top <%= is_current ? "border-l-4 border-l-blue-500" : "" %>">
+                      <p class="font-semibold text-slate-900">W<%= schedule.week_start_date.cweek %></p>
+                    </td>
+                    <td class="px-4 py-3 align-top">
+                      <p class="font-semibold text-slate-900"><%= schedule.week_start_date.strftime("%b %-d") %> - <%= schedule.week_end_date.strftime("%b %-d, %Y") %></p>
+                      <p class="mt-0.5 text-xs text-slate-500"><%= schedule.week_start_date.strftime("%A") %> to <%= schedule.week_end_date.strftime("%A") %></p>
+                    </td>
+                    <td class="px-4 py-3 align-top text-slate-700"><%= schedule.week_start_date.strftime("%B %Y") %></td>
+                    <td class="px-4 py-3 align-top text-slate-700"><%= (schedule.week_end_date - schedule.week_start_date + 1).to_i %> days</td>
+                    <td class="px-4 py-3 align-top">
+                      <div class="space-y-0.5 text-xs text-slate-600">
+                        <p class="inline-flex items-center gap-1">
+                          <%= ui_icon(:calendar, classes: "h-3.5 w-3.5 text-slate-400") %>
+                          <% if start_offset_days.positive? %>
+                            Starts in <%= pluralize(start_offset_days, "day") %>
+                          <% elsif start_offset_days.zero? %>
+                            Starts today
+                          <% else %>
+                            Started <%= pluralize(start_offset_days.abs, "day") %> ago
+                          <% end %>
+                        </p>
+                        <p class="inline-flex items-center gap-1">
+                          <%= ui_icon(:clock, classes: "h-3.5 w-3.5 text-slate-400") %>
+                          <% if end_offset_days.positive? %>
+                            Ends in <%= pluralize(end_offset_days, "day") %>
+                          <% elsif end_offset_days.zero? %>
+                            Ends today
+                          <% else %>
+                            Ended <%= pluralize(end_offset_days.abs, "day") %> ago
+                          <% end %>
+                        </p>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 align-top">
+                      <% if is_current %>
+                        <span class="inline-flex rounded-full border border-blue-200 bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">Current</span>
+                      <% elsif is_upcoming %>
+                        <span class="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Upcoming</span>
+                      <% else %>
+                        <span class="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">Completed</span>
+                      <% end %>
+                    </td>
+                    <td class="px-4 py-3 align-top">
+                      <span class="inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700"><%= schedule.allocated_hours %>h</span>
+                    </td>
+                    <% if current_user.manager? %>
+                      <td class="px-4 py-3 align-top text-right">
+                        <%= button_to "Remove", project_project_schedule_path(@project, schedule), method: :delete, form: { class: "inline" }, class: "text-xs font-medium text-rose-600 hover:text-rose-700" %>
+                      </td>
+                    <% end %>
+                  </tr>
+                <% end %>
+                <tr class="hidden" data-schedule-filter-target="empty">
+                  <td colspan="<%= schedule_columns %>" class="px-4 py-10 text-center text-sm text-slate-500">No scheduled weeks for the selected month.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% else %>
+        <div class="empty-state p-6">
+          <p class="empty-title">No scheduled weeks yet</p>
+          <p class="empty-copy">Create a week schedule to unlock time logging for assigned developers.</p>
+        </div>
+      <% end %>
+
+      <% if current_user.manager? %>
+        <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <h4 class="text-sm font-semibold text-slate-900">Create Scheduled Week</h4>
+          <p class="mt-1 text-xs text-slate-500">Define a delivery window with its planned capacity.</p>
+          <%= form_with model: [@project, ProjectSchedule.new], class: "mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_220px_auto]" do |f| %>
+            <div>
+              <%= f.label :week_start_date, "Week starts", class: "form-label text-xs" %>
+              <%= f.date_field :week_start_date, class: "form-input" %>
+            </div>
+            <div>
+              <%= f.label :week_end_date, "Week ends", class: "form-label text-xs" %>
+              <%= f.date_field :week_end_date, class: "form-input" %>
+            </div>
+            <div>
+              <%= f.label :allocated_hours, "Allocated hours", class: "form-label text-xs" %>
+              <%= f.number_field :allocated_hours, step: 0.25, placeholder: "40", value: 40, class: "form-input" %>
+            </div>
+            <div class="flex items-end">
+              <%= f.submit "Add Week", class: "btn btn-primary w-full xl:min-w-[160px]" %>
+            </div>
+          <% end %>
+        </section>
+      <% end %>
+    <% else %>
+      <div class="empty-state p-6">
+        <p class="empty-title">Closed Scope Project</p>
+        <p class="empty-copy">This project does not use weekly schedules and logs by date/deadline window.</p>
+      </div>
+    <% end %>
+  </section>
+
+  <div class="card p-5">
+    <h3 class="mb-3 text-lg font-semibold text-slate-900">Members</h3>
+    <% if @memberships.any? %>
+      <div class="grid gap-2 md:grid-cols-2">
+        <% @memberships.each do |membership| %>
+          <div class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            <p class="font-medium text-slate-900"><%= membership.user.name %></p>
+            <p class="text-xs text-slate-500"><%= membership.allocation_percentage %>% allocation</p>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="text-sm text-slate-500">No members assigned yet.</p>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,86 @@
+<div class="app-shell" data-controller="ui">
+  <div class="app-layout">
+    <div class="mobile-nav">
+      <div class="mb-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">DEVTRACK</p>
+          <p class="text-sm text-slate-300">Developer Hours</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-secondary px-3 py-1 text-xs gap-1" data-action="ui#toggleDrawer">
+            <%= ui_icon(:bars_3, classes: "h-3.5 w-3.5") %>
+            Menu
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 text-sm">
+        <%= button_with_icon "Back", safe_back_path, icon: :arrow_left, style: "btn btn-secondary px-3 py-1 text-xs" %>
+        <%= button_with_icon "Dashboard", root_path, icon: :home, style: "#{nav_link_active?(root_path, 'dashboard') ? 'btn btn-primary' : 'btn btn-secondary'} px-3 py-1 text-xs" %>
+        <%= button_with_icon "Projects", projects_path, icon: :folder, style: "#{nav_link_active?(projects_path, %w[projects project_schedules]) ? 'btn btn-primary' : 'btn btn-secondary'} px-3 py-1 text-xs" %>
+        <%= button_with_icon "Tickets", tickets_path, icon: :ticket, style: "#{nav_link_active?(tickets_path, 'tickets') ? 'btn btn-primary' : 'btn btn-secondary'} px-3 py-1 text-xs" %>
+        <%= button_with_icon "Time", time_entries_path, icon: :clock, style: "#{nav_link_active?(time_entries_path, 'time_entries') ? 'btn btn-primary' : 'btn btn-secondary'} px-3 py-1 text-xs" %>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="mb-6">
+        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">DEVTRACK</p>
+        <h1 class="mt-2 text-xl font-semibold text-slate-900">Developer Workspace</h1>
+      </div>
+
+      <ul class="space-y-1">
+        <%= nav_link_to("Dashboard", root_path, icon: :home, active_when: "dashboard") %>
+        <%= nav_link_to("Projects", projects_path, icon: :folder, active_when: %w[projects project_schedules]) %>
+        <%= nav_link_to("Tickets", tickets_path, icon: :ticket, active_when: "tickets") %>
+        <%= nav_link_to("Time Tracker", time_entries_path, icon: :clock, active_when: "time_entries") %>
+        <%= nav_link_to("Planner", planning_calendar_path, icon: :calendar, active_when: "planning_calendar") %>
+        <%= nav_link_to("Reports", monthly_reports_path, icon: :report, active_when: "monthly_reports") %>
+        <%= nav_link_to("Analytics", analytics_path, icon: :chart, active_when: "analytics") %>
+        <%= nav_link_to("Settings", settings_path, icon: :settings, active_when: "settings") %>
+      </ul>
+
+      <div class="mt-6 border-t border-slate-200 pt-4 text-sm text-slate-300">
+        <p class="font-medium text-slate-900"><%= current_user.name %></p>
+        <p class="capitalize text-slate-400"><%= current_user.role.humanize %></p>
+        <%= button_to destroy_user_session_path, method: :delete, class: "btn btn-danger mt-3 w-full inline-flex items-center gap-2" do %>
+          <%= ui_icon(:logout) %>
+          <span>Sign out</span>
+        <% end %>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <div class="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-[0.15em] text-slate-400">Workspace</p>
+          <p class="text-sm text-slate-300">Today: <%= Date.current.strftime("%A, %b %-d, %Y") %></p>
+        </div>
+        <%= back_button safe_back_path, label: "Back" %>
+      </div>
+
+      <%= yield %>
+    </main>
+  </div>
+
+  <div class="drawer-overlay hidden" data-ui-target="overlay" data-action="click->ui#closeDrawer"></div>
+  <aside class="mobile-drawer hidden" data-ui-target="drawer">
+    <div class="mb-6 flex items-center justify-between">
+      <p class="text-sm font-semibold text-slate-900">Navigation</p>
+      <button type="button" class="btn btn-secondary px-3 py-1 text-xs gap-1" data-action="ui#closeDrawer">
+        <%= ui_icon(:x_mark, classes: "h-3.5 w-3.5") %>
+        Close
+      </button>
+    </div>
+    <ul class="space-y-2">
+      <%= nav_link_to("Dashboard", root_path, icon: :home, active_when: "dashboard") %>
+      <%= nav_link_to("Projects", projects_path, icon: :folder, active_when: %w[projects project_schedules]) %>
+      <%= nav_link_to("Tickets", tickets_path, icon: :ticket, active_when: "tickets") %>
+      <%= nav_link_to("Time Tracker", time_entries_path, icon: :clock, active_when: "time_entries") %>
+      <%= nav_link_to("Planner", planning_calendar_path, icon: :calendar, active_when: "planning_calendar") %>
+      <%= nav_link_to("Reports", monthly_reports_path, icon: :report, active_when: "monthly_reports") %>
+      <%= nav_link_to("Analytics", analytics_path, icon: :chart, active_when: "analytics") %>
+      <%= nav_link_to("Settings", settings_path, icon: :settings, active_when: "settings") %>
+    </ul>
+  </aside>
+
+</div>

@@ -1,0 +1,129 @@
+<div class="space-y-4">
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div>
+      <h2 class="page-title">Dashboard</h2>
+      <p class="page-subtitle">Track workload, weekly capacity, and report progress at a glance.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <%= button_with_icon "Log Time", new_time_entry_path, icon: :clock, style: "btn btn-primary" %>
+      <%= button_with_icon "Calendar", calendar_time_entries_path, icon: :calendar, style: "btn btn-secondary" %>
+      <%= button_with_icon "Reports", monthly_reports_path, icon: :report, style: "btn btn-secondary" %>
+    </div>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <%= render StatCardComponent.new(label: "Weekly Hours", value: "#{@weekly_total}h") %>
+    <%= render StatCardComponent.new(label: "Monthly Hours", value: "#{@monthly_total}h") %>
+    <%= render StatCardComponent.new(label: "Assigned Projects", value: @assigned_projects_count) %>
+    <%= render StatCardComponent.new(label: "Draft Reports", value: @pending_reports_count) %>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div class="card lg:col-span-2">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-lg font-semibold">Recent Time Entries</h3>
+        <%= link_to "View All", time_entries_path, class: "btn btn-secondary px-3 py-1 text-xs" %>
+      </div>
+      <% if @recent_entries.any? %>
+        <div class="space-y-2 text-sm">
+          <% @recent_entries.each do |entry| %>
+            <div class="rounded-xl border border-slate-200 bg-white p-3 transition hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open time entry for <%= entry.ticket.ticket_number %>" data-controller="row-link" data-row-link-url-value="<%= time_entry_path(entry) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-medium text-slate-900"><%= entry.ticket.ticket_number %> · <%= entry.project.name %></p>
+                <span class="inline-flex rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700"><%= entry.hours %>h</span>
+              </div>
+              <p class="mt-0.5 text-xs text-slate-500"><%= entry.entry_date.strftime("%b %-d, %Y") %> · updated <%= time_ago_in_words(entry.updated_at) %> ago</p>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+          No recent time entries. Start by logging today’s work.
+        </div>
+      <% end %>
+    </div>
+
+    <div class="space-y-4">
+      <div class="card">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-lg font-semibold">Assigned Projects</h3>
+          <%= link_to "Open", projects_path, class: "btn btn-secondary px-3 py-1 text-xs" %>
+        </div>
+        <% if @assigned_projects.any? %>
+          <div class="space-y-2">
+            <% @assigned_projects.each do |project| %>
+              <% total_tickets = project.attributes["total_tickets_count"].to_i %>
+              <% open_tickets = project.attributes["open_tickets_count"].to_i %>
+              <% last_activity = [project.updated_at, project.attributes["last_ticket_activity_at"]].compact.max %>
+              <div class="rounded-xl border border-slate-200 bg-white p-3">
+                <p class="font-medium text-slate-900"><%= link_to project.name, project_path(project), class: "btn-link", data: { turbo_frame: "_top" } %></p>
+                <p class="mt-0.5 text-xs text-slate-500"><%= open_tickets %> open / <%= total_tickets %> total tickets</p>
+                <p class="mt-0.5 text-xs text-slate-400">Last activity <%= last_activity.present? ? "#{time_ago_in_words(last_activity)} ago" : "-" %></p>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+            No assigned projects yet.
+          </div>
+        <% end %>
+      </div>
+
+      <div class="card">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-lg font-semibold">Draft Reports</h3>
+          <%= link_to "Open", monthly_reports_path, class: "btn btn-secondary px-3 py-1 text-xs" %>
+        </div>
+        <% if @pending_reports.any? %>
+          <div class="space-y-2">
+            <% @pending_reports.each do |report| %>
+              <div class="rounded-xl border border-slate-200 bg-white p-3 transition hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open draft report for <%= Date::MONTHNAMES[report.month] %> <%= report.year %>" data-controller="row-link" data-row-link-url-value="<%= monthly_report_path(report) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                <p class="text-sm font-medium text-slate-900"><%= Date::MONTHNAMES[report.month] %> <%= report.year %></p>
+                <p class="mt-0.5 text-xs text-slate-500"><%= report.total_hours %>h logged · draft</p>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+            No pending draft reports.
+          </div>
+        <% end %>
+      </div>
+
+      <div class="card">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-lg font-semibold">Upcoming Deadlines</h3>
+          <%= link_to "Planner", planning_calendar_path, class: "btn btn-secondary px-3 py-1 text-xs" %>
+        </div>
+        <% if @upcoming_deadline_projects.any? %>
+          <div class="space-y-2">
+            <% @upcoming_deadline_projects.each do |project| %>
+              <% days_left = (project.deadline - Date.current).to_i %>
+              <% urgency_class =
+                if days_left <= 7
+                  "bg-rose-100 text-rose-700"
+                elsif days_left <= 21
+                  "bg-amber-100 text-amber-700"
+                else
+                  "bg-blue-100 text-blue-700"
+                end %>
+              <div class="rounded-xl border border-slate-200 bg-white p-3 transition hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open <%= project.name %>" data-controller="row-link" data-row-link-url-value="<%= project_path(project) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="truncate text-sm font-medium text-slate-900"><%= project.name %></p>
+                  <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold <%= urgency_class %>">
+                    <%= days_left.zero? ? "Due today" : "#{days_left}d left" %>
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">Deadline: <%= project.deadline.strftime("%b %-d, %Y") %></p>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+            No upcoming deadlines in the next 45 days.
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

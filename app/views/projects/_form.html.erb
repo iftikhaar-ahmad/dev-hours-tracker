@@ -1,0 +1,71 @@
+<%= form_with model: @project, class: "space-y-5", data: { controller: "project-form" } do |f| %>
+  <% if @project.errors.any? %>
+    <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+      <p class="text-sm font-semibold text-rose-700">Please fix the following errors:</p>
+      <ul class="mt-2 list-disc pl-5 text-sm text-rose-700">
+        <% @project.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Project Basics</h3>
+    <div class="mt-3 grid gap-4 md:grid-cols-3">
+      <div class="md:col-span-2">
+        <%= f.label :name, class: "form-label" %>
+        <%= f.text_field :name, class: "form-input", placeholder: "e.g. Customer Portal Revamp" %>
+      </div>
+      <div>
+        <%= f.label :project_type, class: "form-label" %>
+        <%= f.select :project_type, Project.project_types.keys.map { |key| [key.humanize, key] }, {}, class: "form-select", data: { project_form_target: "projectType", action: "change->project-form#sync" } %>
+        <p class="mt-1 text-xs text-slate-500">Scheduled uses weekly schedules. Closed scope uses date window.</p>
+      </div>
+      <div class="md:col-span-3">
+        <%= f.label :description, class: "form-label" %>
+        <%= f.text_area :description, rows: 4, class: "form-textarea", placeholder: "Add business context, objective, and expected delivery notes..." %>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Delivery Window</h3>
+    <div class="mt-3" data-project-form-target="scheduledHint">
+      <div class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+        Scheduled projects are managed by weekly schedules. Date window fields are disabled.
+      </div>
+    </div>
+    <div class="mt-3 grid gap-4 md:grid-cols-2" data-project-form-target="closedScopeFields">
+      <div>
+        <%= f.label :start_date, class: "form-label" %>
+        <%= f.date_field :start_date, class: "form-input", data: { project_form_target: "startDate" } %>
+      </div>
+      <div>
+        <%= f.label :deadline, class: "form-label" %>
+        <%= f.date_field :deadline, class: "form-input", data: { project_form_target: "deadline" } %>
+        <p class="mt-1 text-xs text-slate-500">Required for closed-scope projects.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Capacity and Status</h3>
+    <div class="mt-3 grid gap-4 md:grid-cols-2">
+      <div>
+        <%= f.label :decided_hours, class: "form-label" %>
+        <%= f.number_field :decided_hours, step: 0.25, class: "form-input", placeholder: "e.g. 320" %>
+        <p class="mt-1 text-xs text-slate-500">Optional target hours for project planning and tracking.</p>
+      </div>
+      <div>
+        <%= f.label :status, class: "form-label" %>
+        <%= f.select :status, Project.statuses.keys.map { |key| [key.humanize, key] }, {}, class: "form-select" %>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex items-center gap-2">
+    <%= link_to "Cancel", (@project.persisted? ? project_path(@project) : projects_path), class: "btn btn-secondary" %>
+    <%= f.submit (@project.persisted? ? "Update Project" : "Create Project"), class: "btn btn-primary" %>
+  </div>
+<% end %>

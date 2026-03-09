@@ -1,0 +1,53 @@
+<% content_for :title, "Log In · DEVTRACK" %>
+
+<div class="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
+  <div class="card w-full max-w-md p-6 md:p-8">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">DEVTRACK</p>
+    <h2 class="mt-2 text-3xl font-semibold text-slate-900">Welcome Back</h2>
+    <p class="mb-6 text-sm text-slate-500">Sign in to manage projects, tickets, time logs, and reports.</p>
+
+    <% if flash[:alert].present? || resource.errors.any? %>
+      <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+        <p class="font-semibold">Unable to sign in</p>
+        <% if resource.errors.any? %>
+          <ul class="mt-1 list-disc pl-5">
+            <% resource.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="mt-1"><%= flash[:alert] %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%= form_for(resource, as: resource_name, url: session_path(resource_name), html: { class: "space-y-4" }) do |f| %>
+      <div>
+        <%= f.label :email, class: "form-label" %>
+        <%= f.email_field :email, autofocus: true, autocomplete: "email", class: "form-input", placeholder: "you@company.com" %>
+      </div>
+
+      <div>
+        <div class="mb-1 flex items-center justify-between">
+          <%= f.label :password, class: "form-label mb-0" %>
+          <%= link_to "Forgot password?", new_user_password_path, class: "text-xs font-medium text-blue-600 hover:text-blue-700" %>
+        </div>
+        <%= f.password_field :password, autocomplete: "current-password", class: "form-input", placeholder: "Your password" %>
+      </div>
+
+      <% if devise_mapping.rememberable? %>
+        <label class="inline-flex items-center gap-2 text-sm text-slate-600">
+          <%= f.check_box :remember_me, class: "h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" %>
+          <span>Keep me signed in</span>
+        </label>
+      <% end %>
+
+      <%= f.submit "Log in", class: "btn btn-primary w-full" %>
+    <% end %>
+
+    <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-4 text-sm">
+      <span class="text-slate-500">New to DEVTRACK?</span>
+      <%= link_to "Create account", new_user_registration_path, class: "font-medium text-blue-600 hover:text-blue-700" %>
+    </div>
+  </div>
+</div>

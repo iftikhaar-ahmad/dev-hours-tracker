@@ -1,0 +1,155 @@
+<div class="space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="page-title">Time Tracker</h2>
+    <div class="flex gap-2">
+      <%= button_with_icon "Calendar View", calendar_time_entries_path, icon: :calendar, style: "btn btn-secondary" %>
+      <%= button_with_icon "Quick Log", new_time_entry_path, icon: :clock %>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <%= form_with url: time_entries_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6", data: { controller: "filter-form", turbo_frame: "time_entries_results", action: "input->filter-form#queueSubmit change->filter-form#submitNow" } do %>
+      <div class="xl:col-span-2">
+        <label for="q" class="form-label text-xs">Search</label>
+        <%= text_field_tag :q, params[:q], class: "form-input", placeholder: "Ticket, project, user, notes..." %>
+      </div>
+      <div>
+        <label for="project_id" class="form-label text-xs">Project</label>
+        <%= select_tag :project_id, options_for_select([["All projects", ""]] + @projects_for_filter.map { |project| [project.name, project.id] }, params[:project_id]), class: "form-select" %>
+      </div>
+      <div>
+        <label for="ticket_id" class="form-label text-xs">Ticket</label>
+        <%= select_tag :ticket_id, options_for_select([["All tickets", ""]] + @tickets_for_filter.map { |ticket| [ticket.ticket_number, ticket.id] }, params[:ticket_id]), class: "form-select" %>
+      </div>
+      <% if @show_user_column %>
+        <div>
+          <label for="user_id" class="form-label text-xs">User</label>
+          <%= select_tag :user_id, options_for_select([["All users", ""]] + @users_for_filter.map { |user| [user.name, user.id] }, params[:user_id]), class: "form-select" %>
+        </div>
+      <% end %>
+      <div>
+        <label for="date_from" class="form-label text-xs">From</label>
+        <%= date_field_tag :date_from, params[:date_from], class: "form-input" %>
+      </div>
+      <div>
+        <label for="date_to" class="form-label text-xs">To</label>
+        <%= date_field_tag :date_to, params[:date_to], class: "form-input" %>
+      </div>
+      <div class="flex items-end gap-2 xl:col-span-6">
+        <button type="button" class="btn btn-filter-reset gap-2" data-action="filter-form#clear">
+          <%= ui_icon(:x_mark) %>
+          <span>Reset Filters</span>
+        </button>
+        <p class="ml-auto text-xs text-slate-500">
+          <%= pluralize(@entries_count, "entry") %> shown
+          <% if @filters_applied %>
+            (filtered)
+          <% end %>
+        </p>
+      </div>
+    <% end %>
+  </div>
+
+  <%= turbo_frame_tag "time_entries_results" do %>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Today</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @today_hours %>h</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">This Week</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @week_hours %>h</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">This Month</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @month_hours %>h</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Entries</p>
+        <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @entries_count %></p>
+      </div>
+    </div>
+
+    <% if @time_entries.any? %>
+      <div class="mt-4 overflow-x-auto">
+        <table class="table-shell time-entries-table min-w-[1150px]">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <% if @show_user_column %>
+                <th>User</th>
+              <% end %>
+              <th>Project</th>
+              <th>Ticket</th>
+              <th>Hours</th>
+              <th>Notes</th>
+              <th>Updated</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @time_entries.each do |entry| %>
+              <tr class="focus-within:bg-slate-50 hover:bg-slate-50" style="cursor: pointer;" tabindex="0" role="link" aria-label="Open time entry on <%= entry.entry_date %>" data-controller="row-link" data-row-link-url-value="<%= time_entry_path(entry) %>" data-action="click->row-link#visit keydown->row-link#visitFromKeyboard">
+                <td class="whitespace-nowrap align-top" style="cursor: pointer;"><%= entry.entry_date.strftime("%b %-d, %Y") %></td>
+                <% if @show_user_column %>
+                  <td class="whitespace-nowrap align-top" style="cursor: pointer;"><%= entry.user.name %></td>
+                <% end %>
+                <td class="whitespace-nowrap align-top" style="cursor: pointer;"><%= entry.project.name %></td>
+                <td class="align-top" style="cursor: pointer;">
+                  <p class="whitespace-nowrap font-medium text-slate-900"><%= entry.ticket.ticket_number %></p>
+                  <p class="max-w-[280px] truncate text-xs text-slate-500"><%= entry.ticket.title %></p>
+                </td>
+                <td class="whitespace-nowrap align-top" style="cursor: pointer;"><%= entry.hours %>h</td>
+                <td class="max-w-[300px] align-top text-slate-600" style="cursor: pointer;">
+                  <p class="time-entry-notes-clamp"><%= entry.notes.presence || "-" %></p>
+                </td>
+                <td class="whitespace-nowrap align-top text-slate-600" style="cursor: pointer;"><%= time_ago_in_words(entry.updated_at) %> ago</td>
+                <td class="align-top whitespace-nowrap">
+                  <div class="flex gap-3">
+                    <%= icon_link time_entry_path(entry), icon: :eye, title: "View time entry", data: { turbo_frame: "_top" } %>
+                    <%= icon_link edit_time_entry_path(entry), icon: :pencil, title: "Edit time entry", class_name: "icon-btn-primary", data: { turbo_frame: "_top" } %>
+                    <% if policy(entry).destroy? %>
+                      <%= icon_button time_entry_path(entry), icon: :trash, title: "Delete time entry", method: :delete, confirm: "Delete this time entry?", class_name: "icon-btn-danger" %>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @entries_total_pages > 1 %>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">Page <%= @entries_page %> of <%= @entries_total_pages %></p>
+          <div class="flex items-center gap-1">
+            <% prev_params = request.query_parameters.merge(page: @entries_page - 1) %>
+            <% next_params = request.query_parameters.merge(page: @entries_page + 1) %>
+            <% if @entries_page > 1 %>
+              <%= link_to "Prev", time_entries_path(prev_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Prev</span>
+            <% end %>
+
+            <% [@entries_page - 1, @entries_page, @entries_page + 1].each do |page_number| %>
+              <% next if page_number < 1 || page_number > @entries_total_pages %>
+              <% page_params = request.query_parameters.merge(page: page_number) %>
+              <% active = page_number == @entries_page %>
+              <%= link_to page_number, time_entries_path(page_params), class: "btn #{active ? 'btn-primary' : 'btn-secondary'} px-3 py-1 text-xs" %>
+            <% end %>
+
+            <% if @entries_page < @entries_total_pages %>
+              <%= link_to "Next", time_entries_path(next_params), class: "btn btn-secondary px-3 py-1 text-xs" %>
+            <% else %>
+              <span class="btn btn-secondary px-3 py-1 text-xs opacity-50 pointer-events-none">Next</span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="empty-state">
+        <p class="empty-title">No time entries found</p>
+        <p class="empty-copy">Try adjusting filters or use Quick Log to add a new entry.</p>
+      </div>
+    <% end %>
+  <% end %>
+</div>

@@ -1,0 +1,10 @@
+<div class="card">
+  <div class="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+    <div>
+      <h2 class="page-title text-xl">Edit Project</h2>
+      <p class="page-subtitle">Update project details, capacity, and delivery window settings.</p>
+    </div>
+    <%= back_button project_path(@project) %>
+  </div>
+  <%= render "form" %>
+</div>

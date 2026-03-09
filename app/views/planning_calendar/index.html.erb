@@ -1,0 +1,213 @@
+<div class="space-y-4" data-controller="planner-calendar">
+  <% prev_month = @calendar_month.prev_month %>
+  <% next_month = @calendar_month.next_month %>
+  <% nav_params = { project_id: params[:project_id].presence, conflicts_only: (params[:conflicts_only] if @conflicts_only) }.compact %>
+
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="min-w-0 md:max-w-sm">
+      <h2 class="page-title">Planner Calendar</h2>
+      <p class="page-subtitle">Universal view of scheduled weeks and project deadlines.</p>
+    </div>
+    <div class="flex shrink-0 items-center gap-3">
+      <div class="flex items-center gap-2">
+        <%= button_with_icon "Time Calendar", calendar_time_entries_path, icon: :clock, style: "btn btn-secondary" %>
+        <%= button_with_icon "Today", planning_calendar_path, icon: :calendar, style: "btn btn-secondary" %>
+      </div>
+      <div class="flex items-center gap-2">
+        <%= link_to planning_calendar_path(nav_params.merge(month: prev_month.month, year: prev_month.year)), class: "btn btn-secondary", title: "Previous month", aria: { label: "Previous month" } do %>
+          <%= ui_icon(:arrow_left) %>
+        <% end %>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
+          <%= @calendar_month.strftime("%b %Y") %>
+        </div>
+        <%= link_to planning_calendar_path(nav_params.merge(month: next_month.month, year: next_month.year)), class: "btn btn-secondary", title: "Next month", aria: { label: "Next month" } do %>
+          <%= ui_icon(:arrow_right) %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <%= form_with url: planning_calendar_path, method: :get, class: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5" do %>
+      <div>
+        <label for="month" class="form-label text-xs">Month</label>
+        <%= select_tag :month, options_for_select((1..12).map { |m| [Date::MONTHNAMES[m], m] }, params[:month].presence || @calendar_month.month), class: "form-select" %>
+      </div>
+      <div>
+        <label for="year" class="form-label text-xs">Year</label>
+        <%= number_field_tag :year, params[:year].presence || @calendar_month.year, class: "form-input", min: 2000, max: 2100 %>
+      </div>
+      <div>
+        <label for="project_id" class="form-label text-xs">Project</label>
+        <%= select_tag :project_id, options_for_select([["All projects", ""]] + @projects_for_filter.map { |project| [project.name, project.id] }, params[:project_id]), class: "form-select" %>
+      </div>
+      <div class="flex items-end">
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+          <%= check_box_tag :conflicts_only, "1", @conflicts_only, class: "h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" %>
+          Show only conflict days
+        </label>
+      </div>
+      <div class="flex items-end gap-2">
+        <%= submit_tag "Apply", class: "btn btn-primary" %>
+        <%= link_to "Reset", planning_calendar_path(month: Date.current.month, year: Date.current.year), class: "btn btn-filter-reset" %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @project_legend.any? %>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Project Color Legend</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <% @project_legend.each do |project| %>
+          <%= link_to project_path(project[:id]), class: "calendar-entry", data: { turbo_frame: "_top" }, title: project[:name] do %>
+            <span class="calendar-entry-dot" style="background-color: <%= project_calendar_color(project[:id]) %>"></span>
+            <span class="calendar-entry-ticket"><%= project[:name] %></span>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Scheduled Weeks</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @scheduled_weeks_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Scheduled Days</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @scheduled_days_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Deadline Days</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @deadline_days_count %></p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Total Deadlines</p>
+      <p class="mt-2 text-2xl font-semibold text-slate-900"><%= @deadlines_count %></p>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto">
+    <section class="calendar-shell min-w-[980px]">
+      <div class="calendar-weekdays">
+        <% %w[Mon Tue Wed Thu Fri Sat Sun].each do |day_name| %>
+          <div class="calendar-weekday"><%= day_name %></div>
+        <% end %>
+      </div>
+
+      <div class="calendar-grid">
+        <% @calendar_days.each do |day| %>
+          <% outside_month = day.month != @calendar_month.month %>
+          <% is_today = day == Date.current %>
+          <% weekend = day.saturday? || day.sunday? %>
+          <% scheduled_projects = @scheduled_projects_by_date[day] || [] %>
+          <% deadline_projects = @deadlines_by_date[day] || [] %>
+          <% scheduled_payload = scheduled_projects.map { |project| { id: project[:id], name: project[:name], color: project_calendar_color(project[:id]) } }.to_json %>
+          <% deadline_payload = deadline_projects.map { |project| { id: project[:id], name: project[:name], color: project_calendar_color(project[:id]) } }.to_json %>
+          <% scheduled_day = scheduled_projects.any? %>
+          <% deadline_day = deadline_projects.any? %>
+          <% is_conflict_day = scheduled_day && deadline_day %>
+          <% filtered_out = @conflicts_only && !is_conflict_day %>
+          <% clickable = !outside_month && !filtered_out %>
+          <article
+            class="calendar-day <%= "calendar-day-outside" if outside_month %> <%= "calendar-day-weekend" if weekend %> <%= "planner-weekend" if weekend && !outside_month %> <%= "calendar-day-scheduled" if scheduled_day && !outside_month %> <%= "calendar-day-deadline" if deadline_day && !outside_month %> <%= "calendar-day-today" if is_today %> <%= "planner-day-muted" if filtered_out && !outside_month %> <%= "planner-day-clickable" if clickable %>"
+            <% if clickable %>
+              data-date-label="<%= day.strftime("%A, %B %-d, %Y") %>"
+              data-scheduled="<%= scheduled_payload %>"
+              data-deadlines="<%= deadline_payload %>"
+              data-action="click->planner-calendar#openFromDay keydown->planner-calendar#openFromDayKeyboard"
+              tabindex="0"
+              role="button"
+              aria-label="View details for <%= day.strftime("%A, %B %-d, %Y") %>"
+            <% end %>
+          >
+            <div class="calendar-day-head">
+              <p class="calendar-day-number"><%= day.day %></p>
+              <div class="flex items-center gap-1">
+                <% if weekend && !outside_month %>
+                  <span class="planner-weekend-badge"><%= day.saturday? ? "Sat" : "Sun" %></span>
+                <% end %>
+                <% if is_today %>
+                  <span class="calendar-flag calendar-flag-today">Today</span>
+                <% end %>
+                <% if scheduled_day && !outside_month %>
+                  <span class="calendar-flag calendar-flag-scheduled">S</span>
+                <% end %>
+                <% if deadline_day && !outside_month %>
+                  <span class="calendar-flag calendar-flag-deadline">D</span>
+                <% end %>
+              </div>
+            </div>
+
+            <div class="calendar-day-body">
+              <% if filtered_out && !outside_month %>
+                <p class="calendar-empty-copy">Hidden by conflict filter</p>
+              <% elsif scheduled_day && !outside_month %>
+                <% first_scheduled = scheduled_projects.first %>
+                <div class="calendar-scheduled-note" title="<%= scheduled_projects.map { |project| project[:name] }.join(', ') %>">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="calendar-entry-dot" style="background-color: <%= project_calendar_color(first_scheduled[:id]) %>"></span>
+                    Scheduled: <%= first_scheduled[:name] %><%= " +#{scheduled_projects.size - 1}" if scheduled_projects.size > 1 %>
+                  </span>
+                </div>
+              <% end %>
+
+              <% if !filtered_out && deadline_day && !outside_month %>
+                <% first_deadline = deadline_projects.first %>
+                <div class="calendar-deadline-note" title="<%= deadline_projects.map { |project| project[:name] }.join(', ') %>">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="calendar-entry-dot" style="background-color: <%= project_calendar_color(first_deadline[:id]) %>"></span>
+                    Deadline: <%= first_deadline[:name] %><%= " +#{deadline_projects.size - 1}" if deadline_projects.size > 1 %>
+                  </span>
+                </div>
+              <% elsif !outside_month && !scheduled_day && !filtered_out %>
+                <p class="calendar-empty-copy">No planning markers</p>
+              <% end %>
+            </div>
+
+            <% if !outside_month && !filtered_out %>
+              <div class="calendar-day-foot">
+                <%= link_to "View details", "#", class: "calendar-log-link", data: { action: "click->planner-calendar#openFromLink", date_label: day.strftime("%A, %B %-d, %Y"), scheduled: scheduled_payload, deadlines: deadline_payload } %>
+              </div>
+            <% end %>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  </div>
+
+  <div class="fixed inset-0 z-[70] hidden flex items-start justify-center bg-slate-900/35 p-4 opacity-0 transition-opacity duration-200 md:items-center" data-planner-calendar-target="modal" data-action="click->planner-calendar#closeOnBackdrop">
+    <div class="max-h-[84vh] w-full max-w-2xl translate-y-2 scale-[0.98] overflow-y-auto rounded-2xl border border-slate-200 bg-white opacity-0 shadow-2xl transition duration-200" data-planner-calendar-target="panel" role="dialog" aria-modal="true" aria-label="Planner day details">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur">
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="icon-btn disabled:cursor-not-allowed disabled:opacity-40" data-planner-calendar-target="prevButton" data-action="click->planner-calendar#previousDay" aria-label="Previous day">
+            <%= ui_icon(:arrow_left) %>
+          </button>
+          <button type="button" class="icon-btn disabled:cursor-not-allowed disabled:opacity-40" data-planner-calendar-target="nextButton" data-action="click->planner-calendar#nextDay" aria-label="Next day">
+            <%= ui_icon(:arrow_right) %>
+          </button>
+        </div>
+        <h3 class="flex-1 text-center text-base font-semibold text-slate-900" data-planner-calendar-target="title">Day details</h3>
+        <button type="button" class="icon-btn" data-action="click->planner-calendar#close" aria-label="Close details">
+          <%= ui_icon(:x_mark) %>
+        </button>
+      </div>
+
+      <div class="space-y-3 px-5 py-4">
+        <p class="hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" data-planner-calendar-target="emptyState">
+          No planning items for this date.
+        </p>
+
+        <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">Scheduled Projects</p>
+          <div class="mt-2 space-y-1.5" data-planner-calendar-target="scheduledList"></div>
+        </div>
+
+        <div class="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-rose-700">Deadline Projects</p>
+          <div class="mt-2 space-y-1.5" data-planner-calendar-target="deadlineList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

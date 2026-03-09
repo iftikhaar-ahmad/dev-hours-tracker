@@ -1,0 +1,92 @@
+<div class="space-y-5">
+  <div class="card">
+    <div class="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+      <div>
+        <h2 class="page-title text-xl">Settings</h2>
+        <p class="page-subtitle">Manage your profile, timezone, and workspace integrations.</p>
+      </div>
+      <%= back_button root_path %>
+    </div>
+
+    <%= form_with model: @user, url: settings_path, method: :patch, class: "space-y-5" do |f| %>
+      <% if @user.errors.any? %>
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+          <p class="text-sm font-semibold text-rose-700">Please fix the following errors:</p>
+          <ul class="mt-2 list-disc pl-5 text-sm text-rose-700">
+            <% @user.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Profile</h3>
+        <div class="mt-3 grid gap-4 md:grid-cols-2">
+          <div>
+            <%= f.label :name, class: "form-label" %>
+            <%= f.text_field :name, class: "form-input", placeholder: "Your display name" %>
+            <% if @user.errors[:name].any? %>
+              <p class="mt-1 text-xs text-rose-600"><%= @user.errors[:name].first %></p>
+            <% end %>
+          </div>
+          <div>
+            <%= f.label :avatar_url, class: "form-label" %>
+            <%= f.url_field :avatar_url, class: "form-input", placeholder: "https://..." %>
+            <p class="mt-1 text-xs text-slate-500">Optional public image URL (jpg/png/webp).</p>
+            <% if @user.errors[:avatar_url].any? %>
+              <p class="mt-1 text-xs text-rose-600"><%= @user.errors[:avatar_url].first %></p>
+            <% end %>
+          </div>
+        </div>
+
+        <% if @user.avatar_url.present? %>
+          <% avatar_initials = @user.name.to_s.split.map { |part| part[0] }.compact.first(2).join.upcase.presence || "U" %>
+          <div class="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+            <img
+              src="<%= @user.avatar_url %>"
+              alt="<%= @user.name %> avatar"
+              class="h-10 w-10 rounded-full object-cover"
+              loading="lazy"
+              onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+            >
+            <div class="hidden h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-semibold tracking-wide text-slate-600">
+              <%= avatar_initials %>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-slate-900">Avatar preview</p>
+              <p class="text-xs text-slate-500">Shown in profile surfaces that support avatars.</p>
+            </div>
+          </div>
+        <% end %>
+      </section>
+
+      <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Localization & Integrations</h3>
+        <div class="mt-3 grid gap-4 md:grid-cols-2">
+          <div>
+            <%= f.label :timezone, class: "form-label" %>
+            <%= f.select :timezone, @timezone_options, {}, class: "form-select" %>
+            <p class="mt-1 text-xs text-slate-500">Used for reports, calendars, and relative activity times.</p>
+            <% if @user.errors[:timezone].any? %>
+              <p class="mt-1 text-xs text-rose-600"><%= @user.errors[:timezone].first %></p>
+            <% end %>
+          </div>
+          <div>
+            <%= f.label :slack_id, "Slack ID", class: "form-label" %>
+            <%= f.text_field :slack_id, class: "form-input", placeholder: "john.doe or U123ABC456" %>
+            <p class="mt-1 text-xs text-slate-500">Optional. Use username or Slack member ID (without @).</p>
+            <% if @user.errors[:slack_id].any? %>
+              <p class="mt-1 text-xs text-rose-600"><%= @user.errors[:slack_id].first %></p>
+            <% end %>
+          </div>
+        </div>
+      </section>
+
+      <div class="flex items-center gap-2">
+        <%= link_to "Cancel", root_path, class: "btn btn-secondary" %>
+        <%= f.submit "Save Settings", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+</div>
