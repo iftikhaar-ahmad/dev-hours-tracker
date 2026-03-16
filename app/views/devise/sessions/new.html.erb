@@ -32,7 +32,18 @@
           <%= f.label :password, class: "form-label mb-0" %>
           <%= link_to "Forgot password?", new_user_password_path, class: "text-xs font-medium text-blue-600 hover:text-blue-700" %>
         </div>
-        <%= f.password_field :password, autocomplete: "current-password", class: "form-input", placeholder: "Your password" %>
+        <div data-controller="password-visibility" class="password-field-wrap">
+          <%= f.password_field :password,
+            autocomplete: "current-password",
+            class: "form-input pr-16",
+            placeholder: "Your password",
+            data: { password_visibility_target: "input" } %>
+          <button type="button"
+                  class="password-toggle-btn"
+                  data-action="click->password-visibility#toggle">
+            <span data-password-visibility-target="label">Show</span>
+          </button>
+        </div>
       </div>
 
       <% if devise_mapping.rememberable? %>

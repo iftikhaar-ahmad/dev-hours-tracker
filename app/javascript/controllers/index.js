@@ -32,3 +32,5 @@ import CopyTextController from "./copy_text_controller"
 application.register("copy-text", CopyTextController)
 import ProjectBreakdownController from "./project_breakdown_controller"
 application.register("project-breakdown", ProjectBreakdownController)
+import PasswordVisibilityController from "./password_visibility_controller"
+application.register("password-visibility", PasswordVisibilityController)

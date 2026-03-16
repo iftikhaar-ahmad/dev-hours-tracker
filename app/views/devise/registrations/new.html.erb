@@ -39,7 +39,18 @@
 
       <div>
         <%= f.label :password, class: "form-label" %>
-        <%= f.password_field :password, autocomplete: "new-password", class: "form-input", placeholder: "Create password" %>
+        <div data-controller="password-visibility" class="password-field-wrap">
+          <%= f.password_field :password,
+            autocomplete: "new-password",
+            class: "form-input pr-16",
+            placeholder: "Create password",
+            data: { password_visibility_target: "input" } %>
+          <button type="button"
+                  class="password-toggle-btn"
+                  data-action="click->password-visibility#toggle">
+            <span data-password-visibility-target="label">Show</span>
+          </button>
+        </div>
         <% if @minimum_password_length %>
           <p class="mt-1 text-xs text-slate-500">Minimum <%= @minimum_password_length %> characters.</p>
         <% end %>
@@ -47,7 +58,18 @@
 
       <div>
         <%= f.label :password_confirmation, "Confirm password", class: "form-label" %>
-        <%= f.password_field :password_confirmation, autocomplete: "new-password", class: "form-input", placeholder: "Confirm password" %>
+        <div data-controller="password-visibility" class="password-field-wrap">
+          <%= f.password_field :password_confirmation,
+            autocomplete: "new-password",
+            class: "form-input pr-16",
+            placeholder: "Confirm password",
+            data: { password_visibility_target: "input" } %>
+          <button type="button"
+                  class="password-toggle-btn"
+                  data-action="click->password-visibility#toggle">
+            <span data-password-visibility-target="label">Show</span>
+          </button>
+        </div>
       </div>
 
       <%= f.submit "Create account", class: "btn btn-primary w-full" %>

@@ -171,6 +171,21 @@
     color: var(--text-main);
   }
 
+  .password-field-wrap {
+    @apply relative;
+  }
+
+  .password-toggle-btn {
+    @apply absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium;
+    color: #64748b;
+    background: #ffffff;
+  }
+
+  .password-toggle-btn:hover {
+    color: #334155;
+    background: #f8fafc;
+  }
+
   .app-shell {
     min-height: 100vh;
     color: var(--text-main);
