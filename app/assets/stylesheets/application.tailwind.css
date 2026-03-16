@@ -171,6 +171,18 @@
     color: var(--text-main);
   }
 
+  .brand-logo {
+    @apply h-10 w-auto max-w-[190px] object-contain;
+  }
+
+  .brand-logo-compact {
+    @apply h-8 w-auto max-w-[150px] object-contain;
+  }
+
+  .brand-logo-auth {
+    @apply h-10 w-auto max-w-[190px] object-contain;
+  }
+
   .password-field-wrap {
     @apply relative;
   }
